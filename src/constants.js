@@ -1,0 +1,27 @@
+// Tuning constants for ORBITAL. This is the game's primary tuning surface —
+// see docs/IMPLEMENTATION.md § "Tuning" for what each lever does.
+
+export const D2R = Math.PI / 180;
+
+// ---- world space (large; the camera frames it) ----
+export const VW = 4000, VH = 4000;   // universe bounds (ship "escapes" past these)
+export const CX = 2000, CY = 2000;   // sun / system center
+
+// ---- physics ----
+// GM tuned so circular speed at the home distance (~540) is ~220 and escape ~311.
+// The launch cap (MAXSPD) sits BELOW escape, so distant targets are unreachable on
+// a direct shot — you MUST steal speed from a moving planet (gravity assist).
+export const GM_SUN = 26136000;       // G·M for a reference sun of mass 5
+export const GP = GM_SUN / 5.0;       // a body of mass m has GM = GP·m
+export const SOFT = 2500;             // softening (min r²) so forces stay finite
+export const DT = 1 / 60;             // fixed physics timestep (seconds)
+export const SUB = 6;                 // integration substeps per frame
+export const PRED_STEPS = 2600;       // frames of trajectory look-ahead (~43s)
+
+// ---- launch tuning (pull measured in SCREEN px → zoom-independent feel) ----
+export const MAXPULL = 280;           // screen px for full power
+export const MINSPD = 120;            // units/sec at min power
+export const MAXSPD = 300;            // units/sec at full power — just under escape (~311)
+
+// ---- launch-bay restriction (no direct shots at the target) ----
+export const NOFIRE_HALF = 42 * D2R;  // half-width of the forbidden cone (radians)

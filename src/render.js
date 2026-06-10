@@ -1,0 +1,217 @@
+// All canvas drawing + the main animation loop and the parallax starfield.
+import { VW, VH, DT, MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
+import { game, ctx } from './state.js';
+import { toScreen, updateCamera } from './camera.js';
+import { step, tickOrbits, predict } from './physics.js';
+import { launchBlocked, forbiddenDir } from './input.js';
+
+export function buildStars() {
+  game.stars = [];
+  const n = 220;
+  for (let i = 0; i < n; i++) {
+    game.stars.push({ x: Math.random() * VW, y: Math.random() * VH, r: Math.random() * 1.6 + .3, tw: Math.random() * Math.PI * 2, s: Math.random() * .04 + .01 });
+  }
+}
+
+function drawOrbits() {
+  // faint rings showing each orbital distance around the sun
+  const { sun, level, target } = game;
+  const [cx, cy] = toScreen(sun.x, sun.y);
+  const rings = new Set();
+  for (const b of level.bodies) rings.add(b.dist);
+  rings.add(target.dist);
+  ctx.save();
+  for (const d of rings) {
+    ctx.beginPath(); ctx.arc(cx, cy, d * game.scale, 0, 7);
+    ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSun() {
+  const { sun } = game;
+  const [sx, sy] = toScreen(sun.x, sun.y); const r = sun.r * game.scale;
+  const t = performance.now() / 1000;
+  ctx.save();
+  // corona glow
+  const glow = ctx.createRadialGradient(sx, sy, r * .4, sx, sy, r * 3.4);
+  glow.addColorStop(0, 'rgba(255,200,90,.32)');
+  glow.addColorStop(.5, 'rgba(255,120,40,.10)');
+  glow.addColorStop(1, 'rgba(255,120,40,0)');
+  ctx.beginPath(); ctx.arc(sx, sy, r * 3.4, 0, 7); ctx.fillStyle = glow; ctx.fill();
+  // body
+  const g = ctx.createRadialGradient(sx - r * .2, sy - r * .2, r * .15, sx, sy, r);
+  g.addColorStop(0, '#fff6c9'); g.addColorStop(.45, '#ffce4d'); g.addColorStop(.8, '#ff8a2a'); g.addColorStop(1, '#d8531a');
+  ctx.beginPath(); ctx.arc(sx, sy, r * (1 + .02 * Math.sin(t * 3)), 0, 7); ctx.fillStyle = g; ctx.fill();
+  // label
+  ctx.fillStyle = 'rgba(40,20,0,.7)'; ctx.font = `700 ${Math.max(10, 12 * game.scale)}px 'Space Mono'`; ctx.textAlign = 'center';
+  ctx.fillText('g ' + sun.m.toFixed(1), sx, sy + 4);
+  ctx.restore();
+}
+
+function drawPlanet(p) {
+  if (p.isSun) return; // sun drawn separately
+  const [sx, sy] = toScreen(p.x, p.y); const r = p.r * game.scale;
+  ctx.save();
+  // gravity field rings (sized to mass)
+  for (let i = 3; i >= 1; i--) {
+    ctx.beginPath(); ctx.arc(sx, sy, r * (1 + i * .55), 0, 7);
+    ctx.strokeStyle = `rgba(0,240,200,${0.04 * i * p.m})`; ctx.lineWidth = 1; ctx.stroke();
+  }
+  const g = ctx.createRadialGradient(sx - r * .3, sy - r * .3, r * .1, sx, sy, r);
+  const hue = 200 - p.m * 30;
+  g.addColorStop(0, `hsl(${hue},70%,62%)`);
+  g.addColorStop(.6, `hsl(${hue + 10},65%,38%)`);
+  g.addColorStop(1, `hsl(${hue + 20},70%,16%)`);
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.stroke();
+  // mass label
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `${Math.max(10, 11 * game.scale)}px 'Space Mono'`; ctx.textAlign = 'center';
+  ctx.fillText('g ' + p.m.toFixed(1), sx, sy + 4);
+  ctx.restore();
+}
+
+function drawTarget() {
+  const { target } = game;
+  const [sx, sy] = toScreen(target.x, target.y); const r = target.r * game.scale;
+  const t = performance.now() / 600;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7);
+  ctx.fillStyle = 'rgba(0,240,200,.10)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.lineDashOffset = -t * 20;
+  ctx.strokeStyle = 'rgba(0,240,200,.8)'; ctx.stroke();
+  ctx.setLineDash([]);
+  // crosshair
+  ctx.beginPath(); ctx.arc(sx, sy, r * (.4 + .1 * Math.sin(t * 2)), 0, 7);
+  ctx.strokeStyle = 'rgba(0,240,200,.5)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.moveTo(sx - r * .6, sy); ctx.lineTo(sx + r * .6, sy); ctx.moveTo(sx, sy - r * .6); ctx.lineTo(sx, sy + r * .6);
+  ctx.strokeStyle = 'rgba(0,240,200,.4)'; ctx.stroke();
+  ctx.restore();
+}
+
+function drawHome() {
+  const { home } = game;
+  const [sx, sy] = toScreen(home.x, home.y); const r = home.r * game.scale;
+  // launch-bay guide: a red forbidden wedge pointing at the target, green elsewhere
+  const fd = forbiddenDir();
+  const guideR = r + 34;
+  ctx.save();
+  // permitted arc (green ring) all the way around
+  ctx.beginPath(); ctx.arc(sx, sy, guideR, 0, 7);
+  ctx.strokeStyle = 'rgba(0,240,200,.35)'; ctx.lineWidth = 3; ctx.stroke();
+  // forbidden wedge
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.arc(sx, sy, guideR, fd - NOFIRE_HALF, fd + NOFIRE_HALF);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,61,110,.16)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(sx, sy, guideR, fd - NOFIRE_HALF, fd + NOFIRE_HALF);
+  ctx.strokeStyle = 'rgba(255,61,110,.7)'; ctx.lineWidth = 3; ctx.stroke();
+  // little "blocked" ticks at wedge edges
+  for (const s of [-1, 1]) {
+    const a = fd + s * NOFIRE_HALF;
+    ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+    ctx.lineTo(sx + Math.cos(a) * guideR, sy + Math.sin(a) * guideR);
+    ctx.strokeStyle = 'rgba(255,61,110,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+  // planet body
+  const g = ctx.createRadialGradient(sx - r * .3, sy - r * .3, r * .1, sx, sy, r);
+  g.addColorStop(0, '#ffd97a'); g.addColorStop(.7, '#c98b2a'); g.addColorStop(1, '#5e3b0e');
+  ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,204,77,.7)'; ctx.lineWidth = 2; ctx.stroke();
+  // home label
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = `${Math.max(9, 10)}px 'Space Mono'`; ctx.textAlign = 'center';
+  ctx.fillText('HOME', sx, sy + r + 16);
+}
+
+function drawShip() {
+  if (!game.ship) return;
+  const { ship, home, drag } = game;
+  const [sx, sy] = toScreen(ship.x, ship.y);
+  const ang = game.state === 'flying' ? Math.atan2(ship.vy, ship.vx) : (drag ? Math.atan2(home.y - drag.y, home.x - drag.x) : 0);
+  ctx.save();
+  // glow halo so it never disappears at low zoom
+  ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7);
+  ctx.fillStyle = 'rgba(0,240,200,.18)'; ctx.fill();
+  ctx.translate(sx, sy); ctx.rotate(ang);
+  const s = 10;
+  ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * .7, s * .6); ctx.lineTo(-s * .4, 0); ctx.lineTo(-s * .7, -s * .6); ctx.closePath();
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#00f0c8'; ctx.shadowBlur = 14; ctx.fill();
+  ctx.fillStyle = '#ff3d6e';
+  ctx.beginPath(); ctx.arc(s * .1, 0, s * .2, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawTrail() {
+  const { trail } = game;
+  if (trail.length < 2) return;
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < trail.length; i++) { const [sx, sy] = toScreen(trail[i][0], trail[i][1]); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }
+  ctx.strokeStyle = 'rgba(0,240,200,.5)'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(0,240,200,.5)'; ctx.shadowBlur = 6; ctx.stroke();
+  ctx.restore();
+}
+
+function drawAim() {
+  if (game.state !== 'aim' || !game.drag) return;
+  const { home, drag } = game;
+  const dx = home.x - drag.x, dy = home.y - drag.y; const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 6) return;
+  const pullPx = dist * game.scale;
+  const power = Math.min(pullPx, MAXPULL) / MAXPULL; const speed = MINSPD + power * (MAXSPD - MINSPD);
+  const ux = dx / dist, uy = dy / dist;
+  const blocked = launchBlocked(ux, uy);
+  const pred = predict(ux * speed, uy * speed);
+  // dotted predicted path
+  ctx.save();
+  for (let i = 0; i < pred.pts.length; i++) {
+    const [sx, sy] = toScreen(pred.pts[i][0], pred.pts[i][1]);
+    const a = 0.75 * (1 - i / pred.pts.length);
+    ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.2, 2.2), 0, 7);
+    ctx.fillStyle = blocked ? `rgba(255,61,110,${a})`
+      : pred.hit === 'target' ? `rgba(255,204,77,${a + .25})` : `rgba(255,255,255,${a})`;
+    ctx.fill();
+  }
+  // pull-back line
+  const [hx, hy] = toScreen(home.x, home.y); const [dxs, dys] = toScreen(drag.x, drag.y);
+  ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(dxs, dys);
+  ctx.strokeStyle = blocked ? 'rgba(255,61,110,.9)' : 'rgba(255,61,110,.6)';
+  ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.restore();
+  // readout
+  const deg = (Math.atan2(-uy, ux) * 180 / Math.PI + 360) % 360;
+  document.getElementById('aim').textContent = blocked
+    ? 'BLOCKED — cannot fire toward the target'
+    : `ANGLE ${deg.toFixed(0)}°  ·  POWER ${(power * 100).toFixed(0)}%`;
+}
+
+export function loop() {
+  // advance the living system: full speed in flight, gentle drift while aiming
+  if (game.state === 'flying') step();
+  else if (game.state === 'aim') tickOrbits(DT * 0.5);
+
+  ctx.clearRect(0, 0, game.W, game.H);
+  updateCamera();
+
+  // starfield (subtle parallax: stars drift at half camera rate)
+  const t = performance.now() / 1000;
+  for (const s of game.stars) {
+    const px = game.ox * 0.5 + s.x * game.scale * 0.5 + game.W * 0.25;
+    const py = game.oy * 0.5 + s.y * game.scale * 0.5 + game.H * 0.25;
+    const sx = ((px % game.W) + game.W) % game.W, sy = ((py % game.H) + game.H) % game.H;
+    const a = .25 + .45 * Math.abs(Math.sin(t * s.s * 30 + s.tw));
+    ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, 7); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+  }
+
+  drawOrbits();
+  drawTarget();
+  drawSun();
+  for (const p of game.planets) drawPlanet(p);
+  drawHome();
+  drawTrail();
+  drawAim();
+  drawShip();
+
+  requestAnimationFrame(loop);
+}

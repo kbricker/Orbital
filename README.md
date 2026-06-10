@@ -12,19 +12,20 @@ at the target (a blocked red cone), so the slingshot isn't optional — it's the
 
 ## Run it
 
-It's a single self-contained HTML file. No build step, no dependencies, no server.
+The game is built from ES modules with [Vite](https://vitejs.dev) — a dev server
+with hot reload while you work, and a single optimized bundle for shipping. Vite is
+the only dependency, and it's dev-only: nothing ships in the game at runtime.
 
 ```
-open index.html        # macOS
-xdg-open index.html    # Linux
-start index.html       # Windows
+npm install        # one-time
+npm run dev        # dev server with hot reload  → http://localhost:5173
+npm run build      # production bundle into dist/
+npm run preview    # serve the built dist/ locally to sanity-check a release
 ```
 
-Or serve it statically (any host works, since it's just one file):
-
-```
-python3 -m http.server 8000   # then visit http://localhost:8000
-```
+To deploy, run `npm run build` and host the contents of `dist/` on any static host
+(GitHub Pages, Netlify, itch.io, a plain file server). Asset paths are relative, so
+it works from a subpath without configuration.
 
 ## Controls
 
@@ -37,55 +38,48 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 
 ## Tech stack
 
-- **Plain HTML + CSS + vanilla JavaScript.** No framework, no libraries, no bundler.
+- **Vanilla JavaScript ES modules**, no framework or UI library. The only dependency
+  is **Vite** (dev server + bundler), used at build time only.
 - **HTML5 Canvas 2D** for all rendering (planets, orbits, trajectory, starfield, ship).
 - **Custom physics engine** — Newtonian gravity (`a = GM/r²`) integrated with a
-  fixed-timestep semi-implicit Euler scheme. See `IMPLEMENTATION.md`.
-- **Google Fonts** (Orbitron + Space Mono) loaded via `@import` — the only external
+  fixed-timestep semi-implicit Euler scheme. See `docs/IMPLEMENTATION.md`.
+- **Google Fonts** (Orbitron + Space Mono) loaded via CSS `@import` — the only external
   resource, and the game is fully playable offline without it (it falls back to a
   system monospace font).
 
-Everything lives in one file (`index.html`): markup, styles, and the full engine.
-That's deliberate for portability; see "Suggested repo structure" below for how to
-split it once it's in a real project.
-
-## Files
-
-- `index.html` — the game (markup + CSS + JS in one file).
-- `README.md` — this file.
-- `FEATURES.md` — what the game does, from a player/design perspective.
-- `IMPLEMENTATION.md` — how it works under the hood: physics, camera, solver, replay.
-
-## Suggested repo structure
-
-If you want to break the monolith apart as you continue:
+## Repo structure
 
 ```
 orbital/
-  index.html          # markup + <link> to css/js
+  index.html          # thin shell: HUD/overlay markup + <script type="module">
   src/
-    style.css         # everything currently in <style>
-    physics.js        # GM/r² integrator, step(), predict(), simulateLaunch()
-    levels.js         # LEVELS data + resolveLevel()
-    camera.js         # updateCamera(), toScreen/toWorld
-    render.js         # all draw* functions + loop()
-    input.js          # pointer handlers, fireLaunch()
-    solver.js         # solveFromCurrentPhase(), replay machinery
-    main.js           # wiring + init
+    main.js           # entry point: wires the UI and starts the loop
+    constants.js      # all physics + tuning constants (the tuning surface)
+    util.js           # pure helpers: orbit(), angDiff()
+    state.js          # the shared mutable `game` object + canvas handles
+    levels.js         # LEVELS data, resolveLevel(), loadLevel(), resetShip()
+    physics.js        # GM/r² integrator: step(), predict(), tickOrbits(), win/die
+    camera.js         # updateCamera(), toScreen()/toWorld()
+    solver.js         # snapshot/restore phase, simulateLaunch(), solve, replay
+    input.js          # pointer handlers, launch-bay cone, fireLaunch()
+    hud.js            # DOM telemetry, toast, button enable/disable
+    render.js         # all draw* functions, the starfield, and loop()
+    style.css         # all styles (imported by main.js)
   docs/
-    FEATURES.md
-    IMPLEMENTATION.md
+    FEATURES.md       # what the game does, from a player/design perspective
+    IMPLEMENTATION.md # how it works: physics, camera, solver, replay
+  README.md           # this file
 ```
 
-No bundler is required even after splitting — you can load the `src/*.js` files with
-plain `<script>` tags in order, or adopt ES modules (`<script type="module">`) if you
-prefer imports.
+Modules share state through the single `game` object in `state.js` rather than
+free-floating globals — see the comment there for why (ES-module bindings are
+read-only for importers). `constants.js` is the place to reach for when tuning.
 
 ## Notes / known sharp edges
 
 - The levels are intentionally hard: gravity assists are *required*, not a shortcut.
   Difficulty is easy to tune (target radius, the no-fire cone half-angle, planet
-  masses and orbital speeds) — see `IMPLEMENTATION.md` § "Tuning".
+  masses and orbital speeds) — see `docs/IMPLEMENTATION.md` § "Tuning".
 - All five levels were verified solvable from their start phase by the same solver
   the SOLVE button uses; that solver's physics is identical to the live game, so
   found solutions actually win when played.

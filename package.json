@@ -1,0 +1,15 @@
+{
+  "name": "orbital",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ORBITAL — a gravity-slingshot puzzle game built on real orbital mechanics.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.0.16"
+  }
+}

@@ -1,0 +1,106 @@
+// The simulation core: Newtonian gravity integrated with fixed-timestep
+// semi-implicit (symplectic) Euler, substepped for stable close flybys.
+// Also the trajectory predictor and the win/die outcome transitions.
+import { DT, SUB, SOFT, CX, CY, D2R, PRED_STEPS } from './constants.js';
+import { orbit } from './util.js';
+import { game } from './state.js';
+import { updateHud, toast, enableButtons } from './hud.js';
+import { loadLevel, resetShip, LEVELS } from './levels.js';
+
+// Advance all orbiting bodies + the target by dt seconds.
+export function tickOrbits(dt) {
+  for (const b of game.bodies) {
+    if (b.w) { b.ang += b.w * dt; const p = orbit(b.dist, b.ang); b.x = p.x; b.y = p.y; }
+  }
+  const { target } = game;
+  if (target.w) { target.ang += target.w * dt; const p = orbit(target.dist, target.ang); target.x = p.x; target.y = p.y; }
+}
+
+// Dry-run the SAME integrator on clones of the gravity bodies + target so the
+// dotted preview accounts for where everything will be. Returns sampled points
+// plus whether the run hit the target, a planet, or neither.
+export function predict(vx, vy) {
+  const sim = game.planets.map(p => ({ x: p.x, y: p.y, r: p.r, gm: p.gm, w: p.w || 0, dist: p.dist, ang: p.ang }));
+  const tgt = { x: game.target.x, y: game.target.y, r: game.target.r, w: game.target.w || 0, dist: game.target.dist, ang: game.target.ang };
+  let x = game.ship.x, y = game.ship.y, pvx = vx, pvy = vy;
+  const pts = [[x, y]];
+  for (let s = 0; s < PRED_STEPS; s++) {
+    const h = DT / SUB;
+    for (let k = 0; k < SUB; k++) {
+      for (const b of sim) { if (b.w) { b.ang += b.w * h; b.x = CX + Math.cos(b.ang * D2R) * b.dist; b.y = CY + Math.sin(b.ang * D2R) * b.dist; } }
+      if (tgt.w) { tgt.ang += tgt.w * h; tgt.x = CX + Math.cos(tgt.ang * D2R) * tgt.dist; tgt.y = CY + Math.sin(tgt.ang * D2R) * tgt.dist; }
+      for (const p of sim) {
+        const dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
+        if (d < p.r) return { pts, hit: 'planet' };
+        const acc = p.gm / Math.max(d2, SOFT);
+        pvx += acc * dx / d * h; pvy += acc * dy / d * h;
+      }
+      x += pvx * h; y += pvy * h;
+    }
+    if (s % 4 === 0) pts.push([x, y]);
+    const tdx = tgt.x - x, tdy = tgt.y - y;
+    if (Math.sqrt(tdx * tdx + tdy * tdy) < tgt.r) return { pts, hit: 'target' };
+    if (Math.hypot(x - CX, y - CY) > 4500) break;   // escaped the system
+  }
+  return { pts, hit: null };
+}
+
+// One frame of live physics (substepped). Triggers win/die.
+export function step() {
+  const { ship } = game;
+  if (game.state !== 'flying' || !ship.alive) return;
+  const h = DT / SUB;
+  for (let s = 0; s < SUB; s++) {
+    tickOrbits(h);
+    for (const p of game.planets) {
+      const dx = p.x - ship.x, dy = p.y - ship.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
+      if (d < p.r) { die(); return; }
+      const acc = p.gm / Math.max(d2, SOFT);
+      ship.vx += acc * dx / d * h; ship.vy += acc * dy / d * h;
+    }
+    ship.x += ship.vx * h; ship.y += ship.vy * h;
+  }
+  game.simTime += DT;
+
+  // count loops around the sun (for HUD / flavor)
+  const { sun } = game;
+  const a = Math.atan2(ship.y - sun.y, ship.x - sun.x);
+  let da = a - game.lastAngleToSun;
+  if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+  game.loopAccum += da; game.lastAngleToSun = a;
+  const newLoops = Math.floor(Math.abs(game.loopAccum) / (2 * Math.PI));
+  if (newLoops !== game.orbitsCount) game.orbitsCount = newLoops;
+
+  game.trail.push([ship.x, ship.y]);
+  if (game.trail.length > 2200) game.trail.shift();
+
+  const { target } = game;
+  const tdx = target.x - ship.x, tdy = target.y - ship.y;
+  if (Math.sqrt(tdx * tdx + tdy * tdy) < target.r) { win(); return; }
+  // die only if it truly escapes the whole system, or stalls forever
+  if (Math.hypot(ship.x - CX, ship.y - CY) > 4500) { die('LOST TO DEEP SPACE'); return; }
+  if (game.simTime > 90) { die('DRIFTED — OUT OF TIME'); return; }
+  updateHud();
+}
+
+export function win() {
+  game.state = 'win';
+  // save the launch that won so it can be replayed later
+  if (game.recording.length) game.savedSolve[game.lvlIdx] = game.recording[game.recording.length - 1];
+  if (game.replaying) { game.replaying = false; toast('SOLUTION — TARGET LOCKED', 'win'); enableButtons(); return; }
+  if (game.best[game.lvlIdx] == null || game.shots < game.best[game.lvlIdx]) game.best[game.lvlIdx] = game.shots;
+  updateHud();
+  toast('TARGET LOCKED', 'win');
+  setTimeout(() => {
+    if (game.lvlIdx < LEVELS.length - 1) loadLevel(game.lvlIdx + 1);
+    else { toast('ALL SECTORS CLEARED', 'win'); loadLevel(0); }
+  }, 1800);
+}
+
+export function die(msg) {
+  game.ship.alive = false;
+  game.state = 'dead';
+  if (game.replaying) { game.replaying = false; toast('REPLAY ENDED', 'lose'); enableButtons(); setTimeout(resetShip, 1000); return; }
+  toast(msg || 'CRAFT LOST', 'lose');
+  setTimeout(resetShip, 1200);
+}

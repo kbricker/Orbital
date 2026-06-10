@@ -1,11 +1,14 @@
 # Implementation
 
-How ORBITAL works under the hood. Everything is in `index.html`: an HTML skeleton, a
-`<style>` block, and one `<script>` with the whole engine. No build, no dependencies.
+How ORBITAL works under the hood. The engine is split into ES modules under `src/`
+(see the repo structure in `README.md`); `index.html` is a thin shell that loads
+`src/main.js`. The function and constant names referenced below live in the modules
+named after them (`physics.js`, `camera.js`, `solver.js`, …).
 
 ## Tech
 
-- Vanilla JavaScript, no framework or libraries.
+- Vanilla JavaScript ES modules, no framework or UI library. Vite bundles it; Vite is
+  the only dependency and is build-time only.
 - HTML5 Canvas 2D for rendering.
 - `requestAnimationFrame` game loop.
 - Google Fonts (Orbitron, Space Mono) via CSS `@import`; degrades gracefully offline.
