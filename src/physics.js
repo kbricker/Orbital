@@ -5,6 +5,7 @@ import { DT, SUB, SOFT, CX, CY, D2R, PRED_STEPS, ESCAPE_R } from './constants.js
 import { orbit, homeVel } from './util.js';
 import { game } from './state.js';
 import { updateHud, enableButtons, updateNavButtons, showResult } from './hud.js';
+import { sfxWin, sfxCrash, sfxAssist } from './audio.js';
 
 // Advance all orbiting bodies + the target by dt seconds.
 export function tickOrbits(dt) {
@@ -76,6 +77,15 @@ export function step() {
   const newLoops = Math.floor(Math.abs(game.loopAccum) / (2 * Math.PI));
   if (newLoops !== game.orbitsCount) game.orbitsCount = newLoops;
 
+  // flyby cue: a whoosh the first frame the craft dives close past an assist planet
+  for (const p of game.planets) {
+    if (p.isSun || p.home) continue;
+    const ddx = p.x - ship.x, ddy = p.y - ship.y;
+    const near = (ddx * ddx + ddy * ddy) < (p.r * 4) * (p.r * 4);
+    if (near && !p._near) sfxAssist();
+    p._near = near;
+  }
+
   game.trail.push([ship.x, ship.y]);
   if (game.trail.length > 2200) game.trail.shift();
 
@@ -101,6 +111,7 @@ export function win() {
   updateHud();
   enableButtons();
   updateNavButtons();
+  sfxWin();
   const last = game.lvlIdx >= game.levelCount - 1;
   showResult(wasReplay ? 'SOLUTION — TARGET LOCKED' : 'TARGET LOCKED',
              last ? 'ALL SECTORS CLEARED' : '↺ RESET    ·    NEXT ›', 'win');
@@ -113,5 +124,6 @@ export function die(msg) {
   game.replaying = false;
   enableButtons();
   updateNavButtons();
+  if (!wasReplay) sfxCrash();
   showResult(wasReplay ? 'REPLAY ENDED' : (msg || 'CRAFT LOST'), '↺ RESET to try again', 'lose');
 }

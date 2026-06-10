@@ -6,6 +6,7 @@ import { buildStars, loop } from './render.js';
 import { initInput } from './input.js';
 import { doReplay, doSolve } from './solver.js';
 import { updateTimeUI } from './hud.js';
+import { initAudio, setMuted, isMuted } from './audio.js';
 
 window.addEventListener('resize', () => { resize(); buildStars(); });
 
@@ -23,10 +24,23 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '1') setTimeScale(1);
   else if (e.key === '2') setTimeScale(2);
   else if (e.key === '4') setTimeScale(4);
+  else if (e.key === 'm' || e.key === 'M') toggleMute();
 });
 
 // ---- buttons ----
-document.getElementById('startBtn').onclick = () => { document.getElementById('overlay').classList.add('hidden'); };
+document.getElementById('startBtn').onclick = () => {
+  document.getElementById('overlay').classList.add('hidden');
+  initAudio();   // unlock audio on the first user gesture (autoplay policy)
+};
+
+// ---- mute toggle ----
+function toggleMute() {
+  setMuted(!isMuted());
+  const b = document.getElementById('muteBtn');
+  if (b) { b.textContent = isMuted() ? '🔇' : '🔊'; b.classList.toggle('muted', isMuted()); }
+}
+const muteBtn = document.getElementById('muteBtn');
+if (muteBtn) muteBtn.onclick = toggleMute;
 document.getElementById('resetBtn').onclick = () => { if (!game.replaying) resetShip(); };
 document.getElementById('nextBtn').onclick = () => { if (!game.replaying) loadLevel(game.lvlIdx + 1); };
 document.getElementById('prevBtn').onclick = () => { if (!game.replaying) loadLevel(game.lvlIdx - 1); };
