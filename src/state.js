@@ -41,6 +41,8 @@ export const game = {
   shots: 0,
   orbitsCount: 0,
   best: {},              // lvlIdx -> min shots
+  solved: {},            // lvlIdx -> true once won (gates the NEXT button)
+  levelCount: 0,         // number of levels (set at load; gates NEXT on the last)
 
   // replay / solve
   recording: [],         // [{phase, vx, vy}] for the current attempt

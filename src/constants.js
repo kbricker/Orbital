@@ -14,6 +14,14 @@ export const CX = 2000, CY = 2000;   // sun / system center
 export const GM_SUN = 26136000;       // G·M for a reference sun of mass 5
 export const GP = GM_SUN / 5.0;       // a body of mass m has GM = GP·m
 export const SOFT = 2500;             // softening (min r²) so forces stay finite
+// Visual+collision radius scale for the sun and planets. Gravity is GM/r² off
+// MASS, not draw radius, so shrinking this implies more distance and softens
+// near-misses WITHOUT changing the physics. Target radius is tuned per level.
+export const RADIUS_SCALE = 0.7;
+// Home is now a real (low-mass) gravity+collision body. Its mass is kept small
+// so a launch from its surface still escapes the local well easily — a light
+// touch that bends the departure rather than trapping it. Tuning knob.
+export const HOME_MASS = 0.2;
 export const DT = 1 / 60;             // fixed physics timestep (seconds)
 export const SUB = 6;                 // integration substeps per frame
 export const PRED_STEPS = 2600;       // frames of trajectory look-ahead (~43s)

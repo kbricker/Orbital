@@ -1,7 +1,7 @@
 // Pointer input (slingshot aim/launch), the launch-bay restriction, and the
 // launch primitive shared with replay/solve.
 import { MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
-import { angDiff } from './util.js';
+import { angDiff, homeVel } from './util.js';
 import { game, cv } from './state.js';
 import { toWorld } from './camera.js';
 import { snapshotPhase } from './levels.js';
@@ -18,8 +18,14 @@ export function launchBlocked(ux, uy) {
 // Fire the craft. `record` stores the launch (phase + velocity) for replay.
 export function fireLaunch(ux, uy, speed, record = true) {
   const { home } = game;
+  // Record the ENGINE velocity only; inheritance is re-derived from the phase
+  // on replay/solve, so it must not be baked into the recording.
   if (record) game.recording.push({ phase: snapshotPhase(), vx: ux * speed, vy: uy * speed });
-  game.ship = { x: home.x, y: home.y, vx: ux * speed, vy: uy * speed, alive: true };
+  // Launch carries the home planet's current orbital velocity (inheritance),
+  // and starts at home's SURFACE in the aim direction so it isn't inside the well.
+  const hv = homeVel(home.dist, home.ang, home.w);
+  const off = home.r + 6;
+  game.ship = { x: home.x + ux * off, y: home.y + uy * off, vx: ux * speed + hv.vx, vy: uy * speed + hv.vy, alive: true };
   game.state = 'flying';
   game.shots++;
   game.trail = [[game.ship.x, game.ship.y]];

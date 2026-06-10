@@ -13,3 +13,14 @@ export function angDiff(a, b) {
   while (d < -Math.PI) d += 2 * Math.PI;
   return d;
 }
+
+// Orbital velocity of a body on a circular orbit (units/sec), as a vector.
+// Derivative of orbit(dist, ang) w.r.t. time with dang/dt = w (deg/sec):
+//   v = dist · (w·D2R) · (−sin θ, cos θ),  θ = ang·D2R.
+// Used to give a launch the home planet's motion (velocity inheritance), and
+// must be applied identically in the live, predicted, and solved sims.
+export function homeVel(dist, angDeg, w) {
+  const wr = (w || 0) * D2R;          // angular speed in rad/sec
+  const th = angDeg * D2R;
+  return { vx: -dist * wr * Math.sin(th), vy: dist * wr * Math.cos(th) };
+}
