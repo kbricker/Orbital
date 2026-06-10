@@ -195,6 +195,8 @@ export function loop() {
     if (game.state === 'flying') step();
     else if (game.state === 'aim') tickOrbits(DT);
   }
+  // pre-launch, the craft rides the (now possibly moving) home pad
+  if (game.state === 'aim' && game.ship) { game.ship.x = game.home.x; game.ship.y = game.home.y; }
 
   ctx.clearRect(0, 0, game.W, game.H);
   updateCamera();

@@ -2,7 +2,7 @@
 // a headless launch simulator that mirrors the live integrator exactly, the
 // brute-force solver, and replay/solve playback.
 import { CX, CY, D2R, SOFT, DT, SUB, MAXSPD, MINSPD, NOFIRE_HALF } from './constants.js';
-import { angDiff } from './util.js';
+import { angDiff, homeVel } from './util.js';
 import { game } from './state.js';
 import { resetShip, snapshotPhase, restorePhase } from './levels.js';
 import { fireLaunch } from './input.js';
@@ -16,7 +16,9 @@ export function simulateLaunch(startPhase, vx, vy, maxT = 92) {
   tg.x = CX + Math.cos(tg.ang * D2R) * tg.dist; tg.y = CY + Math.sin(tg.ang * D2R) * tg.dist;
   const grav = [{ x: CX, y: CY, r: game.sun.r, gm: game.sun.gm }, ...bs.filter(b => !b.home)];
   const hb = bs.find(b => b.home);
-  let x = hb.x, y = hb.y, pvx = vx, pvy = vy;
+  // match live launch: engine velocity + home's orbital velocity at this phase
+  const hv = homeVel(hb.dist, hb.ang, hb.w);
+  let x = hb.x, y = hb.y, pvx = vx + hv.vx, pvy = vy + hv.vy;
   for (let s = 0; s < maxT * 60; s++) {
     const h = DT / SUB;
     for (let k = 0; k < SUB; k++) {

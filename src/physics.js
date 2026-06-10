@@ -2,7 +2,7 @@
 // semi-implicit (symplectic) Euler, substepped for stable close flybys.
 // Also the trajectory predictor and the win/die outcome transitions.
 import { DT, SUB, SOFT, CX, CY, D2R, PRED_STEPS } from './constants.js';
-import { orbit } from './util.js';
+import { orbit, homeVel } from './util.js';
 import { game } from './state.js';
 import { updateHud, toast, enableButtons } from './hud.js';
 import { loadLevel, resetShip, LEVELS } from './levels.js';
@@ -22,7 +22,9 @@ export function tickOrbits(dt) {
 export function predict(vx, vy) {
   const sim = game.planets.map(p => ({ x: p.x, y: p.y, r: p.r, gm: p.gm, w: p.w || 0, dist: p.dist, ang: p.ang }));
   const tgt = { x: game.target.x, y: game.target.y, r: game.target.r, w: game.target.w || 0, dist: game.target.dist, ang: game.target.ang };
-  let x = game.ship.x, y = game.ship.y, pvx = vx, pvy = vy;
+  // match live launch: start velocity = engine velocity + home's orbital velocity
+  const hv = homeVel(game.home.dist, game.home.ang, game.home.w);
+  let x = game.ship.x, y = game.ship.y, pvx = vx + hv.vx, pvy = vy + hv.vy;
   const pts = [[x, y]];
   for (let s = 0; s < PRED_STEPS; s++) {
     const h = DT / SUB;
