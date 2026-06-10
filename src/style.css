@@ -138,3 +138,15 @@ canvas{
 }
 .win{ color:var(--ion); text-shadow:0 0 30px rgba(0,240,200,.7); }
 .lose{ color:var(--flare); text-shadow:0 0 30px rgba(255,61,110,.7); }
+
+/* persistent end-of-round banner (stays until a control is pressed) */
+#result{
+  position:absolute; top:40%; left:50%; transform:translate(-50%,-50%);
+  text-align:center; pointer-events:none; z-index:45;
+  opacity:0; transition:opacity .3s; display:none;
+}
+#result.on{ opacity:1; display:block; }
+#resultMsg{ font-family:'Orbitron'; font-weight:900; font-size:clamp(28px,6vw,54px); letter-spacing:6px; }
+#resultSub{ margin-top:16px; font-size:12px; letter-spacing:3px; color:var(--ghost); }
+#result.win #resultMsg{ color:var(--ion); text-shadow:0 0 30px rgba(0,240,200,.7); }
+#result.lose #resultMsg{ color:var(--flare); text-shadow:0 0 30px rgba(255,61,110,.7); }

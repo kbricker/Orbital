@@ -14,17 +14,20 @@ export function simulateLaunch(startPhase, vx, vy, maxT = 92) {
   const tg = { dist: game.target.dist, ang: startPhase.target, w: game.target.w, r: game.target.r };
   bs.forEach(b => { b.x = CX + Math.cos(b.ang * D2R) * b.dist; b.y = CY + Math.sin(b.ang * D2R) * b.dist; });
   tg.x = CX + Math.cos(tg.ang * D2R) * tg.dist; tg.y = CY + Math.sin(tg.ang * D2R) * tg.dist;
-  const grav = [{ x: CX, y: CY, r: game.sun.r, gm: game.sun.gm }, ...bs.filter(b => !b.home)];
+  // gravity sources: sun + every body INCLUDING home (references into bs, which
+  // are mutated each substep, so positions stay live with no separate sync).
+  const grav = [{ x: CX, y: CY, r: game.sun.r, gm: game.sun.gm }, ...bs];
   const hb = bs.find(b => b.home);
-  // match live launch: engine velocity + home's orbital velocity at this phase
+  // match live launch: start at home's surface in the aim direction, velocity =
+  // engine velocity + home's orbital velocity at this phase
   const hv = homeVel(hb.dist, hb.ang, hb.w);
-  let x = hb.x, y = hb.y, pvx = vx + hv.vx, pvy = vy + hv.vy;
+  const mag = Math.hypot(vx, vy) || 1, off = hb.r + 6;
+  let x = hb.x + (vx / mag) * off, y = hb.y + (vy / mag) * off, pvx = vx + hv.vx, pvy = vy + hv.vy;
   for (let s = 0; s < maxT * 60; s++) {
     const h = DT / SUB;
     for (let k = 0; k < SUB; k++) {
       for (const b of bs) { if (b.w) { b.ang += b.w * h; b.x = CX + Math.cos(b.ang * D2R) * b.dist; b.y = CY + Math.sin(b.ang * D2R) * b.dist; } }
       if (tg.w) { tg.ang += tg.w * h; tg.x = CX + Math.cos(tg.ang * D2R) * tg.dist; tg.y = CY + Math.sin(tg.ang * D2R) * tg.dist; }
-      let gi = 1; for (const b of bs) { if (!b.home) { grav[gi].x = b.x; grav[gi].y = b.y; gi++; } }
       for (const p of grav) {
         const dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
         if (d < p.r) return false;

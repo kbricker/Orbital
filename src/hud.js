@@ -40,3 +40,26 @@ export function enableButtons() {
   document.querySelectorAll('#bar .btn').forEach(b => b.disabled = false);
   document.getElementById('replayBadge').classList.remove('on');
 }
+
+// Gate level navigation: PREV unavailable on level 1, NEXT unavailable until the
+// current level is solved (and on the last level). Greyed via .btn:disabled.
+export function updateNavButtons() {
+  const prev = document.getElementById('prevBtn');
+  const next = document.getElementById('nextBtn');
+  if (prev) prev.disabled = game.lvlIdx <= 0;
+  if (next) next.disabled = !game.solved[game.lvlIdx] || game.lvlIdx >= game.levelCount - 1;
+}
+
+// Persistent end-of-round banner — stays until the player presses a control
+// (cleared by resetShip via clearResult). Distinct from the transient #toast.
+export function showResult(msg, sub, cls) {
+  const r = document.getElementById('result');
+  if (!r) return;
+  document.getElementById('resultMsg').textContent = msg;
+  document.getElementById('resultSub').textContent = sub || '';
+  r.className = cls + ' on';
+}
+export function clearResult() {
+  const r = document.getElementById('result');
+  if (r) r.className = '';
+}

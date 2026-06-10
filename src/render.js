@@ -50,7 +50,7 @@ function drawSun() {
 }
 
 function drawPlanet(p) {
-  if (p.isSun) return; // sun drawn separately
+  if (p.isSun || p.home) return; // sun + home drawn separately (home by drawHome)
   const [sx, sy] = toScreen(p.x, p.y); const r = p.r * game.scale;
   ctx.save();
   // gravity field rings (sized to mass)

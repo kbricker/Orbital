@@ -21,9 +21,11 @@ export function fireLaunch(ux, uy, speed, record = true) {
   // Record the ENGINE velocity only; inheritance is re-derived from the phase
   // on replay/solve, so it must not be baked into the recording.
   if (record) game.recording.push({ phase: snapshotPhase(), vx: ux * speed, vy: uy * speed });
-  // Launch carries the home planet's current orbital velocity (inheritance).
+  // Launch carries the home planet's current orbital velocity (inheritance),
+  // and starts at home's SURFACE in the aim direction so it isn't inside the well.
   const hv = homeVel(home.dist, home.ang, home.w);
-  game.ship = { x: home.x, y: home.y, vx: ux * speed + hv.vx, vy: uy * speed + hv.vy, alive: true };
+  const off = home.r + 6;
+  game.ship = { x: home.x + ux * off, y: home.y + uy * off, vx: ux * speed + hv.vx, vy: uy * speed + hv.vy, alive: true };
   game.state = 'flying';
   game.shots++;
   game.trail = [[game.ship.x, game.ship.y]];

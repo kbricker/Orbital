@@ -4,8 +4,7 @@
 import { DT, SUB, SOFT, CX, CY, D2R, PRED_STEPS } from './constants.js';
 import { orbit, homeVel } from './util.js';
 import { game } from './state.js';
-import { updateHud, toast, enableButtons } from './hud.js';
-import { loadLevel, resetShip, LEVELS } from './levels.js';
+import { updateHud, enableButtons, updateNavButtons, showResult } from './hud.js';
 
 // Advance all orbiting bodies + the target by dt seconds.
 export function tickOrbits(dt) {
@@ -22,9 +21,13 @@ export function tickOrbits(dt) {
 export function predict(vx, vy) {
   const sim = game.planets.map(p => ({ x: p.x, y: p.y, r: p.r, gm: p.gm, w: p.w || 0, dist: p.dist, ang: p.ang }));
   const tgt = { x: game.target.x, y: game.target.y, r: game.target.r, w: game.target.w || 0, dist: game.target.dist, ang: game.target.ang };
-  // match live launch: start velocity = engine velocity + home's orbital velocity
-  const hv = homeVel(game.home.dist, game.home.ang, game.home.w);
-  let x = game.ship.x, y = game.ship.y, pvx = vx + hv.vx, pvy = vy + hv.vy;
+  // match live launch: start at home's surface in the aim direction, velocity =
+  // engine velocity + home's orbital velocity
+  const home = game.home;
+  const hv = homeVel(home.dist, home.ang, home.w);
+  const mag = Math.hypot(vx, vy) || 1;
+  const off = home.r + 6;
+  let x = home.x + (vx / mag) * off, y = home.y + (vy / mag) * off, pvx = vx + hv.vx, pvy = vy + hv.vy;
   const pts = [[x, y]];
   for (let s = 0; s < PRED_STEPS; s++) {
     const h = DT / SUB;
@@ -85,24 +88,30 @@ export function step() {
   updateHud();
 }
 
+// Win/lose are terminal for the round: the result banner + final frozen state
+// PERSIST until the player presses a bottom-bar control. No auto-advance/reset.
 export function win() {
   game.state = 'win';
+  game.solved[game.lvlIdx] = true;        // any win (player or solve) unlocks NEXT
   // save the launch that won so it can be replayed later
   if (game.recording.length) game.savedSolve[game.lvlIdx] = game.recording[game.recording.length - 1];
-  if (game.replaying) { game.replaying = false; toast('SOLUTION — TARGET LOCKED', 'win'); enableButtons(); return; }
-  if (game.best[game.lvlIdx] == null || game.shots < game.best[game.lvlIdx]) game.best[game.lvlIdx] = game.shots;
+  const wasReplay = game.replaying;
+  game.replaying = false;
+  if (!wasReplay && (game.best[game.lvlIdx] == null || game.shots < game.best[game.lvlIdx])) game.best[game.lvlIdx] = game.shots;
   updateHud();
-  toast('TARGET LOCKED', 'win');
-  setTimeout(() => {
-    if (game.lvlIdx < LEVELS.length - 1) loadLevel(game.lvlIdx + 1);
-    else { toast('ALL SECTORS CLEARED', 'win'); loadLevel(0); }
-  }, 1800);
+  enableButtons();
+  updateNavButtons();
+  const last = game.lvlIdx >= game.levelCount - 1;
+  showResult(wasReplay ? 'SOLUTION — TARGET LOCKED' : 'TARGET LOCKED',
+             last ? 'ALL SECTORS CLEARED' : '↺ RESET    ·    NEXT ›', 'win');
 }
 
 export function die(msg) {
   game.ship.alive = false;
   game.state = 'dead';
-  if (game.replaying) { game.replaying = false; toast('REPLAY ENDED', 'lose'); enableButtons(); setTimeout(resetShip, 1000); return; }
-  toast(msg || 'CRAFT LOST', 'lose');
-  setTimeout(resetShip, 1200);
+  const wasReplay = game.replaying;
+  game.replaying = false;
+  enableButtons();
+  updateNavButtons();
+  showResult(wasReplay ? 'REPLAY ENDED' : (msg || 'CRAFT LOST'), '↺ RESET to try again', 'lose');
 }

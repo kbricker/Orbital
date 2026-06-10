@@ -18,6 +18,10 @@ export const SOFT = 2500;             // softening (min r²) so forces stay fini
 // MASS, not draw radius, so shrinking this implies more distance and softens
 // near-misses WITHOUT changing the physics. Target radius is tuned per level.
 export const RADIUS_SCALE = 0.7;
+// Home is now a real (low-mass) gravity+collision body. Its mass is kept small
+// so a launch from its surface still escapes the local well easily — a light
+// touch that bends the departure rather than trapping it. Tuning knob.
+export const HOME_MASS = 0.2;
 export const DT = 1 / 60;             // fixed physics timestep (seconds)
 export const SUB = 6;                 // integration substeps per frame
 export const PRED_STEPS = 2600;       // frames of trajectory look-ahead (~43s)
