@@ -6,6 +6,7 @@ import { game, cv } from './state.js';
 import { toWorld } from './camera.js';
 import { snapshotPhase } from './levels.js';
 import { updateHud, toast } from './hud.js';
+import { sfxLaunch } from './audio.js';
 
 // ---- launch restriction: no firing straight at the target ----
 export function forbiddenDir() {
@@ -31,6 +32,7 @@ export function fireLaunch(ux, uy, speed, record = true) {
   game.trail = [[game.ship.x, game.ship.y]];
   game.simTime = 0; game.orbitsCount = 0; game.loopAccum = 0;
   game.lastAngleToSun = Math.atan2(home.y - game.sun.y, home.x - game.sun.x);
+  sfxLaunch();
   updateHud();
 }
 

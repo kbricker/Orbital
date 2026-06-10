@@ -1,15 +1,22 @@
 // All canvas drawing + the main animation loop and the parallax starfield.
-import { VW, VH, DT, MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
+import { DT, MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
 import { game, ctx } from './state.js';
 import { toScreen, updateCamera } from './camera.js';
 import { step, tickOrbits, predict } from './physics.js';
 import { launchBlocked, forbiddenDir } from './input.js';
 
 export function buildStars() {
+  // Stars live in SCREEN space and cover the whole viewport; each has a small
+  // parallax `depth` so it drifts subtly with the camera. This fills the full
+  // playable view at any zoom (the old version tiled into a small square).
   game.stars = [];
-  const n = 220;
+  const n = 260;
   for (let i = 0; i < n; i++) {
-    game.stars.push({ x: Math.random() * VW, y: Math.random() * VH, r: Math.random() * 1.6 + .3, tw: Math.random() * Math.PI * 2, s: Math.random() * .04 + .01 });
+    game.stars.push({
+      x: Math.random() * game.W, y: Math.random() * game.H,
+      r: Math.random() * 1.5 + .3, tw: Math.random() * Math.PI * 2, s: Math.random() * .04 + .01,
+      depth: Math.random() * .07 + .015,
+    });
   }
 }
 
@@ -201,13 +208,12 @@ export function loop() {
   ctx.clearRect(0, 0, game.W, game.H);
   updateCamera();
 
-  // starfield (subtle parallax: stars drift at half camera rate)
+  // starfield: full-viewport, each star drifts by camera offset × its depth
   const t = performance.now() / 1000;
   for (const s of game.stars) {
-    const px = game.ox * 0.5 + s.x * game.scale * 0.5 + game.W * 0.25;
-    const py = game.oy * 0.5 + s.y * game.scale * 0.5 + game.H * 0.25;
-    const sx = ((px % game.W) + game.W) % game.W, sy = ((py % game.H) + game.H) % game.H;
-    const a = .25 + .45 * Math.abs(Math.sin(t * s.s * 30 + s.tw));
+    const sx = ((s.x + game.ox * s.depth) % game.W + game.W) % game.W;
+    const sy = ((s.y + game.oy * s.depth) % game.H + game.H) % game.H;
+    const a = .25 + .5 * Math.abs(Math.sin(t * s.s * 30 + s.tw));
     ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, 7); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
   }
 
