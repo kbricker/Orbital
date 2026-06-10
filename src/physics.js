@@ -113,7 +113,7 @@ export function win() {
   updateNavButtons();
   sfxWin();
   const last = game.lvlIdx >= game.levelCount - 1;
-  showResult(wasReplay ? 'SOLUTION — TARGET LOCKED' : 'TARGET LOCKED',
+  showResult(wasReplay ? 'SOLUTION — LEVEL COMPLETED' : 'LEVEL COMPLETED',
              last ? 'ALL SECTORS CLEARED' : '↺ RESET    ·    NEXT ›', 'win');
 }
 
