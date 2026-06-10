@@ -5,8 +5,25 @@ import { loadLevel, resetShip } from './levels.js';
 import { buildStars, loop } from './render.js';
 import { initInput } from './input.js';
 import { doReplay, doSolve } from './solver.js';
+import { updateTimeUI } from './hud.js';
 
 window.addEventListener('resize', () => { resize(); buildStars(); });
+
+// ---- time control ----
+let lastRunScale = 1;                 // what Space resumes to after a pause
+function setTimeScale(n) {
+  game.timeScale = n;
+  if (n > 0) lastRunScale = n;
+  updateTimeUI();
+}
+document.querySelectorAll('#timeBtns .tbtn').forEach(b =>
+  b.onclick = () => setTimeScale(Number(b.dataset.scale)));
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); setTimeScale(game.timeScale === 0 ? lastRunScale : 0); }
+  else if (e.key === '1') setTimeScale(1);
+  else if (e.key === '2') setTimeScale(2);
+  else if (e.key === '4') setTimeScale(4);
+});
 
 // ---- buttons ----
 document.getElementById('startBtn').onclick = () => { document.getElementById('overlay').classList.add('hidden'); };
@@ -21,4 +38,9 @@ initInput();
 resize();
 buildStars();
 loadLevel(0);
+updateTimeUI();   // reflect the initial paused-at-t=0 state
 loop();
+
+// Dev-only introspection hook for the headless solvability harness.
+// Stripped from production builds (import.meta.env.DEV is statically false there).
+if (import.meta.env.DEV) window.__game = game;

@@ -4,7 +4,7 @@ import { MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
 import { angDiff } from './util.js';
 import { game, cv } from './state.js';
 import { toWorld } from './camera.js';
-import { snapshotPhase } from './solver.js';
+import { snapshotPhase } from './levels.js';
 import { updateHud, toast } from './hud.js';
 
 // ---- launch restriction: no firing straight at the target ----

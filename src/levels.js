@@ -94,6 +94,7 @@ export function loadLevel(i) {
   game.target = R.tgt;
   // gravity sources the ship feels: sun + every non-home body
   game.planets = [game.sun, ...game.bodies.filter(b => !b.home)];
+  captureEpoch();          // remember this t=0 layout so RESET can return to it
   resetShip();
   game.recording = [];
   document.getElementById('lvlNum').textContent = game.lvlIdx + 1;
@@ -105,6 +106,8 @@ export function loadLevel(i) {
 }
 
 export function resetShip() {
+  restoreEpoch();          // return the whole system to the level's t=0 layout
+  game.timeScale = 0;      // start paused so the deterministic start is plannable
   const { sun, home } = game;
   game.ship = { x: home.x, y: home.y, vx: 0, vy: 0, alive: true };
   game.state = 'aim';
@@ -114,4 +117,27 @@ export function resetShip() {
   game.orbitsCount = 0;
   game.loopAccum = 0;
   game.lastAngleToSun = Math.atan2(home.y - sun.y, home.x - sun.x);
+}
+
+// ---- system phase: snapshot / restore the orbital angles of the whole system ----
+// A launch (or a level's start) is only reproducible together with the phase — the
+// angle of every body and the target. Moved here from solver.js: these are
+// system-state utilities, and the level epoch is just a snapshot taken at load.
+export function snapshotPhase() {
+  return { bodies: game.bodies.map(b => b.ang), target: game.target.ang };
+}
+export function restorePhase(snap) {
+  game.bodies.forEach((b, i) => { b.ang = snap.bodies[i]; const p = orbit(b.dist, b.ang); b.x = p.x; b.y = p.y; });
+  game.target.ang = snap.target;
+  const tp = orbit(game.target.dist, game.target.ang);
+  game.target.x = tp.x; game.target.y = tp.y;
+  game.lastAngleToSun = Math.atan2(game.home.y - game.sun.y, game.home.x - game.sun.x);
+}
+
+// The epoch is the level's defined start phase, captured once at load.
+export function captureEpoch() {
+  game.epoch = snapshotPhase();
+}
+export function restoreEpoch() {
+  if (game.epoch) restorePhase(game.epoch);
 }

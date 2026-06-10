@@ -2,24 +2,11 @@
 // a headless launch simulator that mirrors the live integrator exactly, the
 // brute-force solver, and replay/solve playback.
 import { CX, CY, D2R, SOFT, DT, SUB, MAXSPD, MINSPD, NOFIRE_HALF } from './constants.js';
-import { orbit, angDiff } from './util.js';
+import { angDiff } from './util.js';
 import { game } from './state.js';
-import { resetShip } from './levels.js';
+import { resetShip, snapshotPhase, restorePhase } from './levels.js';
 import { fireLaunch } from './input.js';
-import { disableButtons, toast } from './hud.js';
-
-// ---- snapshot / restore the orbital phase of the whole system ----
-// A launch is only reproducible together with the phase at the instant it fired.
-export function snapshotPhase() {
-  return { bodies: game.bodies.map(b => b.ang), target: game.target.ang };
-}
-export function restorePhase(snap) {
-  game.bodies.forEach((b, i) => { b.ang = snap.bodies[i]; const p = orbit(b.dist, b.ang); b.x = p.x; b.y = p.y; });
-  game.target.ang = snap.target;
-  const tp = orbit(game.target.dist, game.target.ang);
-  game.target.x = tp.x; game.target.y = tp.y;
-  game.lastAngleToSun = Math.atan2(game.home.y - game.sun.y, game.home.x - game.sun.x);
-}
+import { disableButtons, toast, updateTimeUI } from './hud.js';
 
 // ---- headless solver: identical math/constants/substepping as step() ----
 export function simulateLaunch(startPhase, vx, vy, maxT = 92) {
@@ -70,6 +57,7 @@ export function playLaunch(rec) {
   resetShip();
   restorePhase(rec.phase);
   game.replaying = true;
+  if (game.timeScale === 0) { game.timeScale = 1; updateTimeUI(); }  // playback must animate
   disableButtons();
   document.getElementById('replayBadge').classList.add('on');
   const sp = Math.hypot(rec.vx, rec.vy);

@@ -187,9 +187,14 @@ function drawAim() {
 }
 
 export function loop() {
-  // advance the living system: full speed in flight, gentle drift while aiming
-  if (game.state === 'flying') step();
-  else if (game.state === 'aim') tickOrbits(DT * 0.5);
+  // Advance the living system at the player's chosen time scale, applied as
+  // integer frame-stepping: run the fixed-DT step `timeScale` times per frame
+  // (0 = paused). 2x is exactly two 1x frames, so the sim stays deterministic
+  // and the solver/replay math is unaffected.
+  for (let i = 0; i < game.timeScale; i++) {
+    if (game.state === 'flying') step();
+    else if (game.state === 'aim') tickOrbits(DT);
+  }
 
   ctx.clearRect(0, 0, game.W, game.H);
   updateCamera();

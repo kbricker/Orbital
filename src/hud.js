@@ -19,6 +19,19 @@ export function toast(txt, cls) {
   t.classList.add(cls);
 }
 
+// Reflect the current time scale: highlight the active button, update the caption.
+export function updateTimeUI() {
+  const ts = game.timeScale;
+  document.querySelectorAll('#timeBtns .tbtn').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.scale) === ts);
+  });
+  const hint = document.getElementById('timeHint');
+  if (hint) {
+    if (ts === 0) { hint.textContent = 'PAUSED · PLAN & AIM'; hint.classList.add('paused'); }
+    else { hint.textContent = `RUNNING · ${ts}×`; hint.classList.remove('paused'); }
+  }
+}
+
 export function disableButtons() {
   document.querySelectorAll('#bar .btn').forEach(b => b.disabled = true);
 }

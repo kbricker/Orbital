@@ -25,6 +25,12 @@ export const game = {
   sun: null, bodies: null, planets: null, home: null, target: null,
   ship: null,
 
+  // time control — a single rate knob applied as integer frame-stepping.
+  // 0 = paused (planning), else 1/2/4 = run the fixed-DT step that many times
+  // per frame. Never changes the substep size, so the sim stays deterministic.
+  timeScale: 0,
+  epoch: null,           // snapshot of the level's t=0 phase; RESET restores it
+
   // run state
   state: 'aim',          // aim | flying | win | dead
   drag: null,            // {x,y} pointer in world space, or null

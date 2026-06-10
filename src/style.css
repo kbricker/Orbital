@@ -74,12 +74,31 @@ canvas{
 #solveBtn{ border-color:rgba(255,204,77,.5); color:var(--gold); }
 #solveBtn:hover{ background:rgba(255,204,77,.14); color:#fff; }
 #replayBadge{
-  position:absolute; top:84px; left:50%; transform:translateX(-50%);
+  position:absolute; top:132px; left:50%; transform:translateX(-50%);
   font-family:'Orbitron'; font-weight:700; letter-spacing:3px; font-size:11px;
   color:var(--gold); border:1px solid rgba(255,204,77,.5); padding:6px 14px;
   background:rgba(5,6,15,.6); pointer-events:none; opacity:0; transition:opacity .2s;
 }
 #replayBadge.on{ opacity:1; }
+
+/* time control (top-center) */
+#timeCtl{
+  position:absolute; top:14px; left:50%; transform:translateX(-50%);
+  text-align:center;
+}
+#timeBtns{ display:flex; gap:6px; justify-content:center; }
+.tbtn{
+  pointer-events:auto; cursor:pointer;
+  font-family:'Orbitron'; font-weight:700; letter-spacing:1px; font-size:11px;
+  color:var(--ion); background:transparent; border:1px solid var(--ion-dim);
+  padding:6px 11px; min-width:40px; transition:.15s;
+}
+.tbtn:hover{ background:rgba(0,240,200,.12); color:#fff; }
+.tbtn.active{ background:var(--ion); color:var(--void); border-color:var(--ion); }
+#timeHint{
+  font-size:9px; letter-spacing:2px; color:var(--ghost); margin-top:7px;
+}
+#timeHint.paused{ color:var(--gold); }
 
 /* aim readout */
 #aim{
