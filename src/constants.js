@@ -25,6 +25,8 @@ export const HOME_MASS = 0.2;
 export const DT = 1 / 60;             // fixed physics timestep (seconds)
 export const SUB = 6;                 // integration substeps per frame
 export const PRED_STEPS = 2600;       // frames of trajectory look-ahead (~43s)
+export const ESCAPE_R = 5500;         // radial distance from sun past which the craft is "lost"
+export const GAP_MARGIN = 40;         // min clear gap between adjacent orbit rings (px, on top of both radii)
 
 // ---- launch tuning (pull measured in SCREEN px → zoom-independent feel) ----
 export const MAXPULL = 280;           // screen px for full power

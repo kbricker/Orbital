@@ -1,7 +1,7 @@
 // Determinism + the "cheat": snapshot/restore the system's orbital phase,
 // a headless launch simulator that mirrors the live integrator exactly, the
 // brute-force solver, and replay/solve playback.
-import { CX, CY, D2R, SOFT, DT, SUB, MAXSPD, MINSPD, NOFIRE_HALF } from './constants.js';
+import { CX, CY, D2R, SOFT, DT, SUB, MAXSPD, MINSPD, NOFIRE_HALF, ESCAPE_R } from './constants.js';
 import { angDiff, homeVel } from './util.js';
 import { game } from './state.js';
 import { resetShip, snapshotPhase, restorePhase } from './levels.js';
@@ -37,7 +37,7 @@ export function simulateLaunch(startPhase, vx, vy, maxT = 92) {
       x += pvx * h; y += pvy * h;
     }
     if (Math.hypot(tg.x - x, tg.y - y) < tg.r) return true;
-    if (Math.hypot(x - CX, y - CY) > 4500) return false;
+    if (Math.hypot(x - CX, y - CY) > ESCAPE_R) return false;
   }
   return false;
 }
