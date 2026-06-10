@@ -1,7 +1,7 @@
 // The simulation core: Newtonian gravity integrated with fixed-timestep
 // semi-implicit (symplectic) Euler, substepped for stable close flybys.
 // Also the trajectory predictor and the win/die outcome transitions.
-import { DT, SUB, SOFT, CX, CY, D2R, PRED_STEPS } from './constants.js';
+import { DT, SUB, SOFT, CX, CY, D2R, PRED_STEPS, ESCAPE_R } from './constants.js';
 import { orbit, homeVel } from './util.js';
 import { game } from './state.js';
 import { updateHud, enableButtons, updateNavButtons, showResult } from './hud.js';
@@ -45,7 +45,7 @@ export function predict(vx, vy) {
     if (s % 4 === 0) pts.push([x, y]);
     const tdx = tgt.x - x, tdy = tgt.y - y;
     if (Math.sqrt(tdx * tdx + tdy * tdy) < tgt.r) return { pts, hit: 'target' };
-    if (Math.hypot(x - CX, y - CY) > 4500) break;   // escaped the system
+    if (Math.hypot(x - CX, y - CY) > ESCAPE_R) break;   // escaped the system
   }
   return { pts, hit: null };
 }
@@ -83,7 +83,7 @@ export function step() {
   const tdx = target.x - ship.x, tdy = target.y - ship.y;
   if (Math.sqrt(tdx * tdx + tdy * tdy) < target.r) { win(); return; }
   // die only if it truly escapes the whole system, or stalls forever
-  if (Math.hypot(ship.x - CX, ship.y - CY) > 4500) { die('LOST TO DEEP SPACE'); return; }
+  if (Math.hypot(ship.x - CX, ship.y - CY) > ESCAPE_R) { die('LOST TO DEEP SPACE'); return; }
   if (game.simTime > 90) { die('DRIFTED — OUT OF TIME'); return; }
   updateHud();
 }
