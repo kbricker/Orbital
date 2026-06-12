@@ -6,6 +6,7 @@ import { orbit, homeVel } from './util.js';
 import { game } from './state.js';
 import { updateHud, enableButtons, updateNavButtons, showResult } from './hud.js';
 import { sfxWin, sfxCrash, sfxAssist } from './audio.js';
+import { feedAssist, finalizeAssist, scoreEvents, medalFor } from './assist.js';
 
 // Advance all orbiting bodies + the target by dt seconds.
 export function tickOrbits(dt) {
@@ -77,13 +78,13 @@ export function step() {
   const newLoops = Math.floor(Math.abs(game.loopAccum) / (2 * Math.PI));
   if (newLoops !== game.orbitsCount) game.orbitsCount = newLoops;
 
-  // flyby cue: a whoosh the first frame the craft dives close past an assist planet
-  for (const p of game.planets) {
-    if (p.isSun || p.home) continue;
-    const ddx = p.x - ship.x, ddy = p.y - ship.y;
-    const near = (ddx * ddx + ddy * ddy) < (p.r * 4) * (p.r * 4);
-    if (near && !p._near) sfxAssist();
-    p._near = near;
+  // gravity-assist detection: whoosh on approach, accrue points when an assist
+  // completes (a net speed gain past a moving planet). One detector drives both
+  // the cue and the live score.
+  if (game.assistTr) {
+    const ev = feedAssist(game.assistTr, ship, game.planets);
+    if (ev.entered) sfxAssist();
+    if (ev.closed) game.score = scoreEvents(game.assistTr.events).total;
   }
 
   game.trail.push([ship.x, ship.y]);
@@ -108,13 +109,29 @@ export function win() {
   const wasReplay = game.replaying;
   game.replaying = false;
   if (!wasReplay && (game.best[game.lvlIdx] == null || game.shots < game.best[game.lvlIdx])) game.best[game.lvlIdx] = game.shots;
+
+  // tally the gravity-assist route: close any open encounter, score it, medal it.
+  let scoreLine = '';
+  if (game.assistTr) {
+    finalizeAssist(game.assistTr, game.ship, game.planets);
+    const { total, parts } = scoreEvents(game.assistTr.events);
+    game.score = total;
+    const n = parts.length;
+    const medal = medalFor(total, game.level);
+    if (!wasReplay && (game.bestScore[game.lvlIdx] == null || total > game.bestScore[game.lvlIdx])) game.bestScore[game.lvlIdx] = total;
+    const best = game.bestScore[game.lvlIdx] != null ? game.bestScore[game.lvlIdx] : total;
+    const stars = '★'.repeat(medal) + '☆'.repeat(3 - medal);
+    const chain = n > 1 ? `   ·   CHAIN ×${parts[n - 1].mult.toFixed(1)}` : '';
+    scoreLine = `${stars}    SCORE ${total}   ·   ${n} ASSIST${n !== 1 ? 'S' : ''}${chain}   ·   BEST ${best}`;
+  }
+
   updateHud();
   enableButtons();
   updateNavButtons();
   sfxWin();
   const last = game.lvlIdx >= game.levelCount - 1;
   showResult(wasReplay ? 'SOLUTION — LEVEL COMPLETED' : 'LEVEL COMPLETED',
-             last ? 'ALL SECTORS CLEARED' : '↺ RESET    ·    NEXT ›', 'win');
+             last ? 'ALL SECTORS CLEARED' : '↺ RESET    ·    NEXT ›', 'win', scoreLine);
 }
 
 export function die(msg) {

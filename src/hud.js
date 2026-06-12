@@ -8,6 +8,10 @@ export function updateHud() {
   if (sp) { const v = game.ship ? Math.hypot(game.ship.vx, game.ship.vy) : 0; sp.textContent = v.toFixed(0); }
   const lp = document.getElementById('loops');
   if (lp) lp.textContent = game.orbitsCount;
+  const as = document.getElementById('assists');
+  if (as) as.textContent = game.assistTr ? game.assistTr.events.length : 0;
+  const sc = document.getElementById('score');
+  if (sc) sc.textContent = game.score | 0;
 }
 
 export function toast(txt, cls) {
@@ -52,10 +56,12 @@ export function updateNavButtons() {
 
 // Persistent end-of-round banner — stays until the player presses a control
 // (cleared by resetShip via clearResult). Distinct from the transient #toast.
-export function showResult(msg, sub, cls) {
+export function showResult(msg, sub, cls, scoreLine) {
   const r = document.getElementById('result');
   if (!r) return;
   document.getElementById('resultMsg').textContent = msg;
+  const sc = document.getElementById('resultScore');
+  if (sc) sc.textContent = scoreLine || '';
   document.getElementById('resultSub').textContent = sub || '';
   r.className = cls + ' on';
 }

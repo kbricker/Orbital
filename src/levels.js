@@ -20,6 +20,7 @@ export const LEVELS = [
       { dist: 820, ang: 250, r: 90, m: 2.5, w: 18 },               // fast assist planet
     ],
     target: { dist: 1700, ang: 330, r: 120, w: 8 },                // far outer ring
+    medals: [40, 90, 150],   // [bronze, silver, gold] score thresholds — tuned in #495
     hint: "The target ring is beyond your engine's reach. Pass close BEHIND the orbiting planet — it hurls you outward far faster than you launched."
   },
   {
@@ -31,6 +32,7 @@ export const LEVELS = [
       { dist: 800, ang: 30,  r: 84, m: 2.4, w: 20 },               // fast heavy inner planet
     ],
     target: { dist: 1750, ang: 110, r: 130, w: 7 },                // far ring, moving
+    medals: [40, 90, 150],
     hint: "Time it. Slingshot the heavy inner planet at speed and let the kick carry you out and around to the moving target."
   },
   {
@@ -43,6 +45,7 @@ export const LEVELS = [
       { dist: 1400, ang: 340, r: 96, m: 2.8, w: 10 },              // mid giant
     ],
     target: { dist: 2050, ang: 40, r: 135, w: 5 },                 // outermost ring
+    medals: [90, 180, 300],
     hint: "Chain it: boost off the inner planet, loop around, then swing the mid giant to fling you to the edge. Each assist hands you to the next."
   },
   {
@@ -54,6 +57,7 @@ export const LEVELS = [
       { dist: 980,  ang: 60,  r: 88, m: 2.6, w: 14 },              // mid planet to brake against
     ],
     target: { dist: 540, ang: 280, r: 105, w: 28 },                // tight, fast inner orbit
+    medals: [40, 90, 150],
     hint: "Falling straight in overshoots. Graze the mid planet to bend your dive and drop into the fast inner orbit."
   },
   {
@@ -67,6 +71,7 @@ export const LEVELS = [
       { dist: 1850, ang: 0,   r: 80, m: 2.0, w: 8 },               // outer assist
     ],
     target: { dist: 2400, ang: 70, r: 140, w: 4 },                 // deep outer ring
+    medals: [120, 260, 440],
     hint: "Boost off the fast inner planet, hand off to the mid giant, then let the outer planet sling you to the deep ring."
   }
 ];
@@ -138,6 +143,8 @@ export function resetShip() {
   game.state = 'aim';
   game.drag = null;
   game.trail = [];
+  game.assistTr = null;    // no flight in progress → no assist scoring
+  game.score = 0;
   game.simTime = 0;
   game.orbitsCount = 0;
   game.loopAccum = 0;
