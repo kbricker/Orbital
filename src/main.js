@@ -57,4 +57,7 @@ loop();
 
 // Dev-only introspection hook for the headless solvability harness.
 // Stripped from production builds (import.meta.env.DEV is statically false there).
-if (import.meta.env.DEV) window.__game = game;
+if (import.meta.env.DEV) {
+  window.__game = game;
+  window.__orbital = { loadLevel, resetShip, doSolve, doReplay };
+}

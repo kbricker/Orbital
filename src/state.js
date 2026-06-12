@@ -44,6 +44,11 @@ export const game = {
   solved: {},            // lvlIdx -> true once won (gates the NEXT button)
   levelCount: 0,         // number of levels (set at load; gates NEXT on the last)
 
+  // gravity-assist scoring (see assist.js)
+  assistTr: null,        // per-flight assist tracker (createAssistTracker)
+  score: 0,              // live running score of the current flight
+  bestScore: {},         // lvlIdx -> max score achieved by the player
+
   // replay / solve
   recording: [],         // [{phase, vx, vy}] for the current attempt
   replaying: false,      // true while playing back a recorded/solved run
