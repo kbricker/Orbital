@@ -6,7 +6,7 @@ import { orbit, homeVel } from './util.js';
 import { game } from './state.js';
 import { updateHud, enableButtons, updateNavButtons, showResult } from './hud.js';
 import { sfxWin, sfxCrash, sfxAssist } from './audio.js';
-import { feedAssist, finalizeAssist, scoreEvents, medalFor } from './assist.js';
+import { createAssistTracker, feedAssist, finalizeAssist, scoreEvents, medalFor } from './assist.js';
 
 // Advance all orbiting bodies + the target by dt seconds.
 export function tickOrbits(dt) {
@@ -18,10 +18,16 @@ export function tickOrbits(dt) {
 }
 
 // Dry-run the SAME integrator on clones of the gravity bodies + target so the
-// dotted preview accounts for where everything will be. Returns sampled points
-// plus whether the run hit the target, a planet, or neither.
-export function predict(vx, vy) {
-  const sim = game.planets.map(p => ({ x: p.x, y: p.y, r: p.r, gm: p.gm, w: p.w || 0, dist: p.dist, ang: p.ang }));
+// preview accounts for where everything will be. Returns:
+//   pts     — sampled path points
+//   hit     — 'target' | 'planet' | null
+//   closest — {x,y,d,i} nearest the craft ever gets to the (moving) target
+//   lead    — the target's position AT that closest-approach time (aim here)
+//   assists — signed flyby Δv markers along the path (only when `full`)
+// `steps` caps look-ahead (fan rays pass a smaller value); `full` runs the assist
+// engine over the path for the predicted-Δv markers (main aim ray only — cheap fan).
+export function predict(vx, vy, steps = PRED_STEPS, full = false) {
+  const sim = game.planets.map(p => ({ x: p.x, y: p.y, r: p.r, gm: p.gm, m: p.m, w: p.w || 0, dist: p.dist, ang: p.ang, isSun: p.isSun, home: p.home }));
   const tgt = { x: game.target.x, y: game.target.y, r: game.target.r, w: game.target.w || 0, dist: game.target.dist, ang: game.target.ang };
   // match live launch: start at home's surface in the aim direction, velocity =
   // engine velocity + home's orbital velocity
@@ -31,25 +37,34 @@ export function predict(vx, vy) {
   const off = home.r + 6;
   let x = home.x + (vx / mag) * off, y = home.y + (vy / mag) * off, pvx = vx + hv.vx, pvy = vy + hv.vy;
   const pts = [[x, y]];
-  for (let s = 0; s < PRED_STEPS; s++) {
+  const tr = full ? createAssistTracker() : null;
+  const closest = { x, y, d: Infinity, i: 0 };
+  const lead = { x: tgt.x, y: tgt.y };
+  let hit = null;
+  outer:
+  for (let s = 0; s < steps; s++) {
     const h = DT / SUB;
     for (let k = 0; k < SUB; k++) {
       for (const b of sim) { if (b.w) { b.ang += b.w * h; b.x = CX + Math.cos(b.ang * D2R) * b.dist; b.y = CY + Math.sin(b.ang * D2R) * b.dist; } }
       if (tgt.w) { tgt.ang += tgt.w * h; tgt.x = CX + Math.cos(tgt.ang * D2R) * tgt.dist; tgt.y = CY + Math.sin(tgt.ang * D2R) * tgt.dist; }
       for (const p of sim) {
         const dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
-        if (d < p.r) return { pts, hit: 'planet' };
+        if (d < p.r) { hit = 'planet'; break outer; }
         const acc = p.gm / Math.max(d2, SOFT);
         pvx += acc * dx / d * h; pvy += acc * dy / d * h;
       }
       x += pvx * h; y += pvy * h;
     }
     if (s % 4 === 0) pts.push([x, y]);
-    const tdx = tgt.x - x, tdy = tgt.y - y;
-    if (Math.sqrt(tdx * tdx + tdy * tdy) < tgt.r) return { pts, hit: 'target' };
+    // nearest approach to the moving target — and where the target is at that moment
+    const tdx = tgt.x - x, tdy = tgt.y - y, td = Math.sqrt(tdx * tdx + tdy * tdy);
+    if (td < closest.d) { closest.x = x; closest.y = y; closest.d = td; closest.i = s; lead.x = tgt.x; lead.y = tgt.y; }
+    if (full) feedAssist(tr, { x, y, vx: pvx, vy: pvy }, sim);
+    if (td < tgt.r) { hit = 'target'; break; }
     if (Math.hypot(x - CX, y - CY) > ESCAPE_R) break;   // escaped the system
   }
-  return { pts, hit: null };
+  if (tr) finalizeAssist(tr, { x, y, vx: pvx, vy: pvy }, sim);
+  return { pts, hit, closest, lead, assists: tr ? tr.all : [] };
 }
 
 // One frame of live physics (substepped). Triggers win/die.

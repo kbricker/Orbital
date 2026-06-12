@@ -1,6 +1,7 @@
 // All canvas drawing + the main animation loop and the parallax starfield.
-import { DT, MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
+import { DT, MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF, PRED_STEPS, FAN_RAYS, FAN_HALF, FAN_STEPS, GRAV_A0, D2R } from './constants.js';
 import { game, ctx } from './state.js';
+import { homeVel } from './util.js';
 import { toScreen, updateCamera } from './camera.js';
 import { step, tickOrbits, predict } from './physics.js';
 import { launchBlocked, forbiddenDir } from './input.js';
@@ -60,10 +61,13 @@ function drawPlanet(p) {
   if (p.isSun || p.home) return; // sun + home drawn separately (home by drawHome)
   const [sx, sy] = toScreen(p.x, p.y); const r = p.r * game.scale;
   ctx.save();
-  // gravity field rings (sized to mass)
+  // honest gravity-field rings: the characteristic pull radius Rc = sqrt(GM/A0)
+  // is where this body's acceleration crosses A0 — driven by MASS, not draw size,
+  // so a heavier world visibly commands more space. Inner rings brighter.
+  const Rc = Math.sqrt(p.gm / GRAV_A0) * game.scale;
   for (let i = 3; i >= 1; i--) {
-    ctx.beginPath(); ctx.arc(sx, sy, r * (1 + i * .55), 0, 7);
-    ctx.strokeStyle = `rgba(0,240,200,${0.04 * i * p.m})`; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, Rc * (i / 3), 0, 7);
+    ctx.strokeStyle = `rgba(0,240,200,${0.05 * (4 - i)})`; ctx.lineWidth = 1; ctx.stroke();
   }
   const g = ctx.createRadialGradient(sx - r * .3, sy - r * .3, r * .1, sx, sy, r);
   const hue = 200 - p.m * 30;
@@ -160,17 +164,73 @@ function drawTrail() {
   ctx.restore();
 }
 
+// A short velocity arrow from a body in its orbital-motion direction. Makes
+// "pass BEHIND it" aim-able: you can see which way each world is heading.
+function drawVel(bx, by, vvx, vvy, color) {
+  const sp = Math.hypot(vvx, vvy); if (sp < 1) return;
+  const ux = vvx / sp, uy = vvy / sp;
+  const L = Math.min(Math.max(sp * 0.7, 30), 240) * game.scale;
+  const [x0, y0] = toScreen(bx, by);
+  const x1 = x0 + ux * L, y1 = y0 + uy * L;
+  const a = Math.atan2(uy, ux), ah = 7;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1);
+  ctx.lineTo(x1 - ah * Math.cos(a - 0.4), y1 - ah * Math.sin(a - 0.4));
+  ctx.lineTo(x1 - ah * Math.cos(a + 0.4), y1 - ah * Math.sin(a + 0.4));
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawVelArrows() {
+  for (const b of game.bodies) {
+    if (!b.w) continue;
+    const v = homeVel(b.dist, b.ang, b.w);
+    drawVel(b.x, b.y, v.vx, v.vy, b.home ? 'rgba(255,204,77,.5)' : 'rgba(0,240,200,.55)');
+  }
+  const t = game.target;
+  if (t.w) { const v = homeVel(t.dist, t.ang, t.w); drawVel(t.x, t.y, v.vx, v.vy, 'rgba(255,204,77,.7)'); }
+}
+
+// Trajectory fan: faint predicted paths for a spread of launch angles around the
+// current aim, so the whole local neighborhood + the gradient is visible at once
+// ("rotate this way → the family sweeps toward the target"). Cheaper than the main
+// ray (shorter look-ahead, no assist engine), colored warm as it nears the target.
+function drawFan(ux, uy, speed) {
+  const base = Math.atan2(uy, ux), half = FAN_HALF * D2R;
+  for (let k = 0; k < FAN_RAYS; k++) {
+    const frac = FAN_RAYS === 1 ? 0 : (k / (FAN_RAYS - 1)) * 2 - 1;   // -1..1
+    if (Math.abs(frac) < 1e-6) continue;                             // center = the main ray
+    const a = base + frac * half, rux = Math.cos(a), ruy = Math.sin(a);
+    if (launchBlocked(rux, ruy)) continue;
+    const pred = predict(rux * speed, ruy * speed, FAN_STEPS, false);
+    const prox = Math.max(0, 1 - pred.closest.d / 1200);             // 0 far … 1 near
+    const col = pred.hit === 'target' ? 'rgba(255,204,77,.55)'
+      : `rgba(${Math.round(120 + 135 * prox)},${Math.round(180 + 60 * prox)},${Math.round(200 - 120 * prox)},${(0.10 + 0.25 * prox).toFixed(3)})`;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < pred.pts.length; i++) { const [sx, sy] = toScreen(pred.pts[i][0], pred.pts[i][1]); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }
+    ctx.strokeStyle = col; ctx.lineWidth = 1.25; ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function drawAim() {
   if (game.state !== 'aim' || !game.drag) return;
-  const { home, drag } = game;
+  const { home, drag, target } = game;
   const dx = home.x - drag.x, dy = home.y - drag.y; const dist = Math.sqrt(dx * dx + dy * dy);
   if (dist < 6) return;
   const pullPx = dist * game.scale;
   const power = Math.min(pullPx, MAXPULL) / MAXPULL; const speed = MINSPD + power * (MAXSPD - MINSPD);
   const ux = dx / dist, uy = dy / dist;
   const blocked = launchBlocked(ux, uy);
-  const pred = predict(ux * speed, uy * speed);
-  // dotted predicted path
+
+  // the neighborhood fan sits behind everything (skip while blocked — nothing legal there)
+  if (!blocked) drawFan(ux, uy, speed);
+
+  const pred = predict(ux * speed, uy * speed, PRED_STEPS, true);
+  // dotted predicted main path
   ctx.save();
   for (let i = 0; i < pred.pts.length; i++) {
     const [sx, sy] = toScreen(pred.pts[i][0], pred.pts[i][1]);
@@ -186,11 +246,47 @@ function drawAim() {
   ctx.strokeStyle = blocked ? 'rgba(255,61,110,.9)' : 'rgba(255,61,110,.6)';
   ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
   ctx.restore();
-  // readout
+
+  if (!blocked) {
+    // lead-the-target ghost: where the target WILL be at closest approach, plus a
+    // connector from the path's nearest point — aim so the two collapse together.
+    const [lx, ly] = toScreen(pred.lead.x, pred.lead.y);
+    const [cx, cy] = toScreen(pred.closest.x, pred.closest.y);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(lx, ly, target.r * game.scale, 0, 7);
+    ctx.strokeStyle = 'rgba(255,204,77,.5)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(lx, ly);
+    ctx.strokeStyle = 'rgba(255,204,77,.22)'; ctx.setLineDash([3, 4]); ctx.stroke(); ctx.setLineDash([]);
+    // closest-approach marker on the path
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 7);
+    ctx.strokeStyle = 'rgba(0,240,200,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.restore();
+
+    // predicted flyby Δv markers (green = speed gained, red = bled off)
+    ctx.save();
+    ctx.font = "700 11px 'Space Mono'"; ctx.textAlign = 'center';
+    for (const as of pred.assists) {
+      const [ax, ay] = toScreen(as.x, as.y);
+      const gain = as.dv >= 0;
+      ctx.fillStyle = gain ? 'rgba(0,240,200,.95)' : 'rgba(255,61,110,.95)';
+      ctx.beginPath(); ctx.arc(ax, ay, 3, 0, 7); ctx.fill();
+      ctx.fillText(`${gain ? '+' : ''}${as.dv.toFixed(0)} Δv`, ax, ay - 8);
+    }
+    ctx.restore();
+  }
+
+  // readout: angle, power, and the warmer/colder closest-approach convergence cue
   const deg = (Math.atan2(-uy, ux) * 180 / Math.PI + 360) % 360;
-  document.getElementById('aim').textContent = blocked
-    ? 'BLOCKED — cannot fire toward the target'
-    : `ANGLE ${deg.toFixed(0)}°  ·  POWER ${(power * 100).toFixed(0)}%`;
+  const el = document.getElementById('aim');
+  if (blocked) {
+    el.textContent = 'BLOCKED — cannot fire toward the target';
+    el.style.color = '';
+  } else {
+    const onTarget = pred.hit === 'target' || pred.closest.d < target.r;
+    const cd = isFinite(pred.closest.d) ? pred.closest.d.toFixed(0) + 'u' : '—';
+    el.textContent = `ANGLE ${deg.toFixed(0)}°  ·  POWER ${(power * 100).toFixed(0)}%  ·  ${onTarget ? 'ON TARGET ✓' : 'CLOSEST ' + cd}`;
+    el.style.color = onTarget ? 'var(--gold)' : (pred.closest.d < target.r * 4 ? '#9fe8d6' : '');
+  }
 }
 
 export function loop() {
@@ -222,6 +318,7 @@ export function loop() {
   drawSun();
   for (const p of game.planets) drawPlanet(p);
   drawHome();
+  drawVelArrows();
   drawTrail();
   drawAim();
   drawShip();

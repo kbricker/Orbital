@@ -35,3 +35,10 @@ export const MAXSPD = 300;            // units/sec at full power — just under 
 
 // ---- launch-bay restriction (no direct shots at the target) ----
 export const NOFIRE_HALF = 42 * D2R;  // half-width of the forbidden cone (radians)
+
+// ---- planning suite (the "find the fun" legibility layer, #489) ----
+export const FAN_RAYS = 7;            // predicted paths fanned around the current aim
+export const FAN_HALF = 13;           // half-spread of the fan (degrees each side of aim)
+export const FAN_STEPS = 1500;        // shorter look-ahead for the (cheaper) fan rays
+export const GRAV_A0 = 30;            // accel threshold (u/s²) defining a planet's honest
+                                      // pull radius: Rc = sqrt(GM/A0). Mass-based, not draw size.

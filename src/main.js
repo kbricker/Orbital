@@ -4,6 +4,7 @@ import { game, resize } from './state.js';
 import { loadLevel, resetShip } from './levels.js';
 import { buildStars, loop } from './render.js';
 import { initInput } from './input.js';
+import { predict } from './physics.js';
 import { doReplay, doSolve } from './solver.js';
 import { updateTimeUI } from './hud.js';
 import { initAudio, setMuted, isMuted } from './audio.js';
@@ -59,5 +60,5 @@ loop();
 // Stripped from production builds (import.meta.env.DEV is statically false there).
 if (import.meta.env.DEV) {
   window.__game = game;
-  window.__orbital = { loadLevel, resetShip, doSolve, doReplay };
+  window.__orbital = { loadLevel, resetShip, doSolve, doReplay, predict };
 }

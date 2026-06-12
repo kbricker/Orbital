@@ -15,8 +15,12 @@ export const NEAR_K = 4;     // near-zone radius = body.r × NEAR_K (matches fly
 const MIN_DV = 8;            // min net speed gain (units/s) to count as an assist
 
 export function createAssistTracker() {
-  return { near: [], vIn: [], events: [] };
+  // events = scoring assists (net gains only). all = every closed encounter with
+  // SIGNED Δv (gains and bleeds), used by the predicted-path UI markers (#489).
+  return { near: [], vIn: [], events: [], all: [] };
 }
+
+const SHOW_DV = 5;          // min |Δv| to surface a flyby marker on the predicted path
 
 // Feed one live sample. `bodies` MUST be the same array (stable order) each call —
 // the index identifies a body across frames. Returns what happened this frame:
@@ -34,7 +38,9 @@ export function feedAssist(tr, ship, bodies) {
     if (near && !tr.near[i]) { tr.vIn[i] = spd; entered = true; }        // rising edge
     else if (!near && tr.near[i]) {                                      // falling edge
       const dv = spd - tr.vIn[i];
-      if (dv >= MIN_DV) { closed = { i, label: 'g' + p.m.toFixed(1), dv }; tr.events.push(closed); }
+      const rec = { i, label: 'g' + p.m.toFixed(1), dv, x: ship.x, y: ship.y };
+      if (Math.abs(dv) >= SHOW_DV) tr.all.push(rec);                     // signed → UI markers
+      if (dv >= MIN_DV) { closed = rec; tr.events.push(rec); }           // gain → score
     }
     tr.near[i] = near;
   }
@@ -48,7 +54,9 @@ export function finalizeAssist(tr, ship, bodies) {
   for (let i = 0; i < bodies.length; i++) {
     if (!tr.near[i]) continue;
     const dv = spd - tr.vIn[i];
-    if (dv >= MIN_DV) tr.events.push({ i, label: 'g' + bodies[i].m.toFixed(1), dv });
+    const rec = { i, label: 'g' + bodies[i].m.toFixed(1), dv, x: ship.x, y: ship.y };
+    if (Math.abs(dv) >= SHOW_DV) tr.all.push(rec);
+    if (dv >= MIN_DV) tr.events.push(rec);
     tr.near[i] = false;
   }
 }
