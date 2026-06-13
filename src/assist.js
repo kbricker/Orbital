@@ -14,6 +14,13 @@
 export const NEAR_K = 4;     // near-zone radius = body.r × NEAR_K (matches flyby cue)
 const MIN_DV = 8;            // min net speed gain (units/s) to count as an assist
 
+// Scoring weights (count-weighted "soft" model, decided w/ Kyle 2026-06-13):
+// each assist is worth a flat BASE plus a Δv quality bonus, all scaled by an
+// escalating chain multiplier — so more assists generally wins, with Δv as the
+// in-tier quality differentiator and chaining giving the boost.
+const ASSIST_BASE = 100;     // flat points for making an assist
+const ASSIST_Q = 0.5;        // quality weight on stolen Δv
+
 export function createAssistTracker() {
   // events = scoring assists (net gains only). all = every closed encounter with
   // SIGNED Δv (gains and bleeds), used by the predicted-path UI markers (#489).
@@ -68,13 +75,15 @@ export function finalizeAssist(tr, ship, bodies) {
   }
 }
 
-// Escalating chain multiplier: ×1, ×1.5, ×2.1, ×2.8, ×3.6 … (step grows by 0.1).
+// Count-weighted score: each assist = (BASE + Δv·q) × chainMult, where chainMult
+// escalates ×1, ×1.5, ×2.1, ×2.8, ×3.6 … (step grows by 0.1) — the boost progression.
+// More assists generally wins (base + escalating mult); Δv is the quality term.
 // Returns the integer total and the per-assist breakdown.
 export function scoreEvents(events) {
   let mult = 1, step = 0.5, total = 0;
   const parts = [];
   for (const ev of events) {
-    const pts = ev.dv * mult;
+    const pts = (ASSIST_BASE + ev.dv * ASSIST_Q) * mult;
     parts.push({ label: ev.label, dv: ev.dv, mult, pts });
     total += pts;
     mult += step; step += 0.1;
