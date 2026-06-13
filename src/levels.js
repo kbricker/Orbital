@@ -145,6 +145,7 @@ export function resetShip() {
   game.trail = [];
   game.assistTr = null;    // no flight in progress → no assist scoring
   game.score = 0;
+  game.launchBonus = 0;
   game.simTime = 0;
   game.orbitsCount = 0;
   game.loopAccum = 0;

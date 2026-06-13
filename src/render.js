@@ -1,7 +1,6 @@
 // All canvas drawing + the main animation loop and the parallax starfield.
 import { DT, MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF, PRED_STEPS, FAN_RAYS, FAN_HALF, FAN_STEPS, GRAV_A0, D2R } from './constants.js';
 import { game, ctx } from './state.js';
-import { homeVel } from './util.js';
 import { toScreen, updateCamera } from './camera.js';
 import { step, tickOrbits, predict } from './physics.js';
 import { launchBlocked, forbiddenDir } from './input.js';
@@ -164,35 +163,6 @@ function drawTrail() {
   ctx.restore();
 }
 
-// A short velocity arrow from a body in its orbital-motion direction. Makes
-// "pass BEHIND it" aim-able: you can see which way each world is heading.
-function drawVel(bx, by, vvx, vvy, color) {
-  const sp = Math.hypot(vvx, vvy); if (sp < 1) return;
-  const ux = vvx / sp, uy = vvy / sp;
-  const L = Math.min(Math.max(sp * 0.7, 30), 240) * game.scale;
-  const [x0, y0] = toScreen(bx, by);
-  const x1 = x0 + ux * L, y1 = y0 + uy * L;
-  const a = Math.atan2(uy, ux), ah = 7;
-  ctx.save();
-  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x1, y1);
-  ctx.lineTo(x1 - ah * Math.cos(a - 0.4), y1 - ah * Math.sin(a - 0.4));
-  ctx.lineTo(x1 - ah * Math.cos(a + 0.4), y1 - ah * Math.sin(a + 0.4));
-  ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-
-function drawVelArrows() {
-  for (const b of game.bodies) {
-    if (!b.w) continue;
-    const v = homeVel(b.dist, b.ang, b.w);
-    drawVel(b.x, b.y, v.vx, v.vy, b.home ? 'rgba(255,204,77,.5)' : 'rgba(0,240,200,.55)');
-  }
-  const t = game.target;
-  if (t.w) { const v = homeVel(t.dist, t.ang, t.w); drawVel(t.x, t.y, v.vx, v.vy, 'rgba(255,204,77,.7)'); }
-}
-
 // Trajectory fan: faint predicted paths for a spread of launch angles around the
 // current aim, so the whole local neighborhood + the gradient is visible at once
 // ("rotate this way → the family sweeps toward the target"). Cheaper than the main
@@ -318,7 +288,6 @@ export function loop() {
   drawSun();
   for (const p of game.planets) drawPlanet(p);
   drawHome();
-  drawVelArrows();
   drawTrail();
   drawAim();
   drawShip();
