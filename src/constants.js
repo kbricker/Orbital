@@ -36,6 +36,13 @@ export const MAXSPD = 300;            // units/sec at full power — just under 
 // ---- launch-bay restriction (no direct shots at the target) ----
 export const NOFIRE_HALF = 42 * D2R;  // half-width of the forbidden cone (radians)
 
+// ---- launch-power scoring (reward finesse over brute force) ----
+// The launch itself banks a base bonus that DECAYS with power and is zeroed once
+// power exceeds the threshold: a gentle, assist-reliant launch scores extra; a
+// full-power lob scores none. power is 0..1 (0 = MINSPD, 1 = MAXSPD).
+export const LAUNCH_BONUS_MAX = 30;       // points at zero power
+export const LAUNCH_POWER_THRESH = 0.7;   // power at/above which the bonus is 0
+
 // ---- planning suite (the "find the fun" legibility layer, #489) ----
 export const FAN_RAYS = 7;            // predicted paths fanned around the current aim
 export const FAN_HALF = 13;           // half-spread of the fan (degrees each side of aim)

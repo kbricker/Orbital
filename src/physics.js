@@ -99,7 +99,7 @@ export function step() {
   if (game.assistTr) {
     const ev = feedAssist(game.assistTr, ship, game.planets);
     if (ev.entered) sfxAssist();
-    if (ev.closed) game.score = scoreEvents(game.assistTr.events).total;
+    if (ev.closed) game.score = game.launchBonus + scoreEvents(game.assistTr.events).total;
   }
 
   game.trail.push([ship.x, ship.y]);
@@ -129,7 +129,8 @@ export function win() {
   let scoreLine = '';
   if (game.assistTr) {
     finalizeAssist(game.assistTr, game.ship, game.planets);
-    const { total, parts } = scoreEvents(game.assistTr.events);
+    const { total: assistTotal, parts } = scoreEvents(game.assistTr.events);
+    const total = assistTotal + game.launchBonus;   // assists + finesse bonus
     game.score = total;
     const n = parts.length;
     const medal = medalFor(total, game.level);
@@ -137,7 +138,8 @@ export function win() {
     const best = game.bestScore[game.lvlIdx] != null ? game.bestScore[game.lvlIdx] : total;
     const stars = '★'.repeat(medal) + '☆'.repeat(3 - medal);
     const chain = n > 1 ? `   ·   CHAIN ×${parts[n - 1].mult.toFixed(1)}` : '';
-    scoreLine = `${stars}    SCORE ${total}   ·   ${n} ASSIST${n !== 1 ? 'S' : ''}${chain}   ·   BEST ${best}`;
+    const launch = game.launchBonus > 0 ? `   ·   LAUNCH +${game.launchBonus}` : '';
+    scoreLine = `${stars}    SCORE ${total}   ·   ${n} ASSIST${n !== 1 ? 'S' : ''}${chain}${launch}   ·   BEST ${best}`;
   }
 
   updateHud();

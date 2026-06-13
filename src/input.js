@@ -1,6 +1,6 @@
 // Pointer input (slingshot aim/launch), the launch-bay restriction, and the
 // launch primitive shared with replay/solve.
-import { MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF } from './constants.js';
+import { MAXPULL, MINSPD, MAXSPD, NOFIRE_HALF, LAUNCH_BONUS_MAX, LAUNCH_POWER_THRESH } from './constants.js';
 import { angDiff, homeVel } from './util.js';
 import { game, cv } from './state.js';
 import { toWorld } from './camera.js';
@@ -31,7 +31,11 @@ export function fireLaunch(ux, uy, speed, record = true) {
   game.state = 'flying';
   game.shots++;
   game.trail = [[game.ship.x, game.ship.y]];
-  game.assistTr = createAssistTracker(); game.score = 0;   // fresh assist scoring per launch
+  // finesse bonus: full at zero power, fading to nothing at the power threshold
+  const power = Math.max(0, Math.min(1, (speed - MINSPD) / (MAXSPD - MINSPD)));
+  game.launchBonus = Math.round(LAUNCH_BONUS_MAX * Math.max(0, 1 - power / LAUNCH_POWER_THRESH));
+  game.assistTr = createAssistTracker(); game.score = game.launchBonus;   // fresh per-launch scoring
+
   game.simTime = 0; game.orbitsCount = 0; game.loopAccum = 0;
   game.lastAngleToSun = Math.atan2(home.y - game.sun.y, home.x - game.sun.x);
   // releasing a launch while paused auto-plays at 1x (a chosen 2x/4x is kept)

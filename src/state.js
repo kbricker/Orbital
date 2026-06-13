@@ -48,6 +48,7 @@ export const game = {
   assistTr: null,        // per-flight assist tracker (createAssistTracker)
   score: 0,              // live running score of the current flight
   bestScore: {},         // lvlIdx -> max score achieved by the player
+  launchBonus: 0,        // finesse bonus banked at launch (decays with power)
 
   // replay / solve
   recording: [],         // [{phase, vx, vy}] for the current attempt

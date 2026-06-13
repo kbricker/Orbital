@@ -17,7 +17,11 @@ const MIN_DV = 8;            // min net speed gain (units/s) to count as an assi
 export function createAssistTracker() {
   // events = scoring assists (net gains only). all = every closed encounter with
   // SIGNED Δv (gains and bleeds), used by the predicted-path UI markers (#489).
-  return { near: [], vIn: [], events: [], all: [] };
+  // armed[i] arms a body only once the craft has been OUTSIDE its near-zone — so
+  // the launch (which starts inside HOME's zone) isn't mistaken for an assist;
+  // home then scores like any planet on a genuine RE-approach. open[i] marks an
+  // armed encounter in progress (vIn captured, awaiting the exit edge).
+  return { near: [], armed: [], open: [], vIn: [], events: [], all: [] };
 }
 
 const SHOW_DV = 5;          // min |Δv| to surface a flyby marker on the predicted path
@@ -31,12 +35,15 @@ export function feedAssist(tr, ship, bodies) {
   let entered = false, closed = null;
   for (let i = 0; i < bodies.length; i++) {
     const p = bodies[i];
-    if (p.isSun || p.home) { tr.near[i] = false; continue; }
+    if (p.isSun) { tr.near[i] = false; continue; }                       // sun never scores (stationary)
     const dx = p.x - ship.x, dy = p.y - ship.y;
     const rr = p.r * NEAR_K;
     const near = (dx * dx + dy * dy) < rr * rr;
-    if (near && !tr.near[i]) { tr.vIn[i] = spd; entered = true; }        // rising edge
-    else if (!near && tr.near[i]) {                                      // falling edge
+    if (!near) tr.armed[i] = true;                                       // seen outside → real entries now count
+    if (near && !tr.near[i] && tr.armed[i]) {                           // armed rising edge → open encounter
+      tr.vIn[i] = spd; tr.open[i] = true; entered = true;
+    } else if (!near && tr.near[i] && tr.open[i]) {                     // exit edge of an open encounter
+      tr.open[i] = false;
       const dv = spd - tr.vIn[i];
       const rec = { i, label: 'g' + p.m.toFixed(1), dv, x: ship.x, y: ship.y };
       if (Math.abs(dv) >= SHOW_DV) tr.all.push(rec);                     // signed → UI markers
@@ -52,12 +59,12 @@ export function feedAssist(tr, ship, bodies) {
 export function finalizeAssist(tr, ship, bodies) {
   const spd = Math.hypot(ship.vx, ship.vy);
   for (let i = 0; i < bodies.length; i++) {
-    if (!tr.near[i]) continue;
+    if (!tr.open[i]) continue;                                          // only close armed-and-open encounters
+    tr.open[i] = false;
     const dv = spd - tr.vIn[i];
     const rec = { i, label: 'g' + bodies[i].m.toFixed(1), dv, x: ship.x, y: ship.y };
     if (Math.abs(dv) >= SHOW_DV) tr.all.push(rec);
     if (dv >= MIN_DV) tr.events.push(rec);
-    tr.near[i] = false;
   }
 }
 
