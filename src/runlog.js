@@ -5,7 +5,8 @@
 // session off for headless inspection (overwatch never attaches to a real browser).
 import { CX, CY, DT } from './constants.js';
 import { game } from './state.js';
-import { LEVELS, resetShip, restoreEpoch } from './levels.js';
+import { resetShip, restoreEpoch } from './levels.js';
+import { LEVELS } from './sim.js';
 import { playLaunch } from './solver.js';
 import { tickOrbits } from './physics.js';
 

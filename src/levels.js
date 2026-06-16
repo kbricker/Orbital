@@ -1,80 +1,21 @@
-// Level data + resolving a level into a live system, and (re)setting the ship.
+// Resolving a level into a live, renderable system, and (re)setting the ship.
+// Level DATA and the pure resolve/sim core live in sim.js; this file adds the
+// world positions and game/renderer state on top.
 //
 // Each level is a SOLAR SYSTEM centered at (CX,CY). Bodies ride orbital rings
 // and ORBIT the sun over time (w = angular speed, deg/sec; sign = direction).
 // Because the bodies MOVE, a close pass behind one transfers real momentum —
 // the slingshot/gravity-assist NASA used (Voyager, Cassini, etc). ship coasts
 // on gravity only after launch.
-import { GP, CX, CY, RADIUS_SCALE, HOME_MASS, GAP_MARGIN } from './constants.js';
+import { CX, CY, RADIUS_SCALE, GAP_MARGIN } from './constants.js';
 import { orbit } from './util.js';
 import { game } from './state.js';
 import { updateHud, updateTimeUI, updateNavButtons, clearResult } from './hud.js';
+import { LEVELS, resolveSim } from './sim.js';
 
-export const LEVELS = [
-  {
-    // VOYAGER 101 — a single gravity assist. The orbiting planet flings you out.
-    name: "FLYBY 101",
-    sun: { r: 150, m: 5.0 },
-    bodies: [
-      { dist: 540, ang: 180, r: 60, m: 1.0, w: 8,  home: true },   // orbiting launch world
-      { dist: 820, ang: 250, r: 90, m: 2.5, w: 18 },               // fast assist planet
-    ],
-    target: { dist: 1700, ang: 330, r: 120, w: 8 },                // far outer ring
-    medals: [100, 180, 320],   // [bronze, silver, gold] — tuned to scoring v3 (#498)
-    hint: "The target ring is beyond your engine's reach. Pass close BEHIND the orbiting planet — it hurls you outward far faster than you launched."
-  },
-  {
-    // CASSINI-style — a hard, fast assist to fling across the system.
-    name: "THE LOOP",
-    sun: { r: 160, m: 5.5 },
-    bodies: [
-      { dist: 480, ang: 170, r: 56, m: 1.0, w: 10, home: true },
-      { dist: 800, ang: 30,  r: 84, m: 2.4, w: 20 },               // fast heavy inner planet
-    ],
-    target: { dist: 1750, ang: 110, r: 130, w: 7 },                // far ring, moving
-    medals: [100, 190, 400],
-    hint: "Time it. Slingshot the heavy inner planet at speed and let the kick carry you out and around to the moving target."
-  },
-  {
-    // GRAND TOUR — a chain of assists, Voyager-style, climbing ring by ring.
-    name: "GRAND TOUR",
-    sun: { r: 150, m: 5.0 },
-    bodies: [
-      { dist: 460,  ang: 200, r: 52, m: 1.0, w: 9,   home: true },
-      { dist: 800,  ang: 90,  r: 74, m: 2.0, w: 20 },              // inner assist
-      { dist: 1400, ang: 340, r: 96, m: 2.8, w: 10 },              // mid giant
-    ],
-    target: { dist: 2050, ang: 40, r: 135, w: 5 },                 // outermost ring
-    medals: [110, 220, 500],
-    hint: "Chain it: boost off the inner planet, loop around, then swing the mid giant to fling you to the edge. Each assist hands you to the next."
-  },
-  {
-    // SUNDIVER — dive inward; graze a planet to shed speed into a tight orbit.
-    name: "SUNDIVER",
-    sun: { r: 170, m: 6.0 },
-    bodies: [
-      { dist: 1650, ang: 170, r: 60, m: 1.0, w: 2,  home: true },  // far orbiting launch
-      { dist: 980,  ang: 60,  r: 88, m: 2.6, w: 14 },              // mid planet to brake against
-    ],
-    target: { dist: 540, ang: 280, r: 105, w: 28 },                // tight, fast inner orbit
-    medals: [100, 150, 180],
-    hint: "Falling straight in overshoots. Graze the mid planet to bend your dive and drop into the fast inner orbit."
-  },
-  {
-    // DEEP SYSTEM — crowded, multiple rings, chained assists to the far edge.
-    name: "DEEP SYSTEM",
-    sun: { r: 150, m: 5.0 },
-    bodies: [
-      { dist: 460,  ang: 210, r: 50, m: 1.0, w: 9,   home: true },
-      { dist: 800,  ang: 80,  r: 70, m: 1.9, w: 20 },              // fast inner
-      { dist: 1300, ang: 150, r: 88, m: 2.4, w: 11 },              // mid giant
-      { dist: 1850, ang: 0,   r: 80, m: 2.0, w: 8 },               // outer assist
-    ],
-    target: { dist: 2400, ang: 70, r: 140, w: 4 },                 // deep outer ring
-    medals: [120, 300, 480],
-    hint: "Boost off the fast inner planet, hand off to the mid giant, then let the outer planet sling you to the deep ring."
-  }
-];
+// Level DATA + the pure resolve/sim core live in sim.js (so the headless harness
+// can import them without the DOM); this file turns a level into the live,
+// renderable system and drives load/reset.
 
 // Dev-time guard: warn if any two orbital rings (sun, bodies, target) sit close
 // enough that the bodies could visually cross/touch when they line up in angle.
@@ -91,18 +32,19 @@ function checkSpacing(L) {
   }
 }
 
-// Resolve a level into a live system. Bodies carry orbital state (dist, phase, w).
+// Resolve a level into a live system: take the pure sim inputs (gm, collision
+// radii, orbital params) from resolveSim() and add world positions + the bits
+// only the live game/renderer needs (x/y, sun.isSun, sysRadius for framing).
 export function resolveLevel(L) {
   if (import.meta.env.DEV) checkSpacing(L);
-  const sun = { x: CX, y: CY, r: L.sun.r * RADIUS_SCALE, m: L.sun.m, gm: GP * L.sun.m, isSun: true };
-  const bodies = L.bodies.map(b => {
+  const S = resolveSim(L);
+  const sun = { x: CX, y: CY, r: S.sun.r, m: S.sun.m, gm: S.sun.gm, isSun: true };
+  const bodies = S.bodies.map(b => {
     const p = orbit(b.dist, b.ang);
-    // home is a low-mass body (HOME_MASS) so launches still escape its surface
-    const m = b.home ? HOME_MASS : b.m;
-    return { x: p.x, y: p.y, r: b.r * RADIUS_SCALE, m, gm: GP * m, dist: b.dist, ang: b.ang, w: b.w || 0, home: !!b.home };
+    return { x: p.x, y: p.y, r: b.r, m: b.m, gm: b.gm, dist: b.dist, ang: b.ang, w: b.w, home: b.home };
   });
-  const tp = orbit(L.target.dist, L.target.ang);
-  const tgt = { x: tp.x, y: tp.y, r: L.target.r, dist: L.target.dist, ang: L.target.ang, w: L.target.w || 0 };
+  const tp = orbit(S.target.dist, S.target.ang);
+  const tgt = { x: tp.x, y: tp.y, r: S.target.r, dist: S.target.dist, ang: S.target.ang, w: S.target.w };
   game.sysRadius = Math.max(L.target.dist, ...L.bodies.map(b => b.dist)) + 200;
   return { sun, bodies, tgt };
 }
