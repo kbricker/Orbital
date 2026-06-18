@@ -42,12 +42,14 @@ agent, no ephemeral/remote dev agents. Overwatch plays dev + review inline.
 
 The whole game hinges on every level being winnable with a *legal* launch (outside
 the no-fire cone). After **any** change to physics (`constants.js`, `physics.js`) or
-level data (`levels.js`), re-confirm all five levels still solve from their start
-phase using the same solver the SOLVE button uses (`solveFromCurrentPhase` /
-`simulateLaunch` — identical math to the live `step()`). The headless-Chrome smoke
-approach (boot the built bundle, click SOLVE per level, assert a win with zero
-exceptions) is a good harness for this. Never ship a physics/content change without
-this check — see `docs/IMPLEMENTATION.md` § "Tuning".
+level data (`sim.js`), run **`npm run check`** — the committed basin harness
+(`tools/check-basins.mjs`). It sweeps the launch grid from each level's epoch using
+`sim.js` (the pure, DOM-free core the live SOLVE button shares — `simulateLaunch` /
+`sweep`, identical math to the live `step()`), and gates on a no-needle basin per
+level: every level solvable AND winning launches form a comfortable wedge (count +
+contiguous winning-angle arc), not a single-pixel needle. Pure Node, zero deps,
+deterministic. Never ship a physics/content change without it passing — see
+`docs/IMPLEMENTATION.md` § "Tuning".
 
 ## Review & merge flow
 
