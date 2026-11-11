@@ -26,6 +26,7 @@ export function homeVel(dist, angDeg, w) {
 }
 
 // Clamp `v` into the closed range [lo, hi].
+// Expects lo <= hi; when lo > hi it returns hi.
 export function clamp(v, lo, hi) {
   return Math.min(hi, Math.max(lo, v));
 }
