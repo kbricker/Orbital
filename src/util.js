@@ -27,6 +27,7 @@ export function homeVel(dist, angDeg, w) {
 
 // Interpolate from angle `a` toward angle `b` (radians) along the shorter arc.
 // `t` runs from 0 (at `a`) to 1 (at `b`).
+// Values of t outside [0, 1] extrapolate past a or b.
 export function lerpAngle(a, b, t) {
   return a + angDiff(a, b) * t;
 }
