@@ -24,3 +24,8 @@ export function homeVel(dist, angDeg, w) {
   const th = angDeg * D2R;
   return { vx: -dist * wr * Math.sin(th), vy: dist * wr * Math.cos(th) };
 }
+
+// Clamp `v` into the closed range [lo, hi].
+export function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
