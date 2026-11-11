@@ -24,3 +24,11 @@ export function homeVel(dist, angDeg, w) {
   const th = angDeg * D2R;
   return { vx: -dist * wr * Math.sin(th), vy: dist * wr * Math.cos(th) };
 }
+
+// Squared distance between two points. Cheaper than the true distance, and
+// enough when distances are only compared with each other.
+export function dist2(ax, ay, bx, by) {
+  const dx = ax - bx;
+  const dy = ay - by;
+  return dx * dx + dy * dy;
+}
