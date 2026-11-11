@@ -24,3 +24,9 @@ export function homeVel(dist, angDeg, w) {
   const th = angDeg * D2R;
   return { vx: -dist * wr * Math.sin(th), vy: dist * wr * Math.cos(th) };
 }
+
+// Interpolate from angle `a` toward angle `b` (radians) along the shorter arc.
+// `t` runs from 0 (at `a`) to 1 (at `b`).
+export function lerpAngle(a, b, t) {
+  return a + angDiff(a, b) * t;
+}
