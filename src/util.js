@@ -29,3 +29,8 @@ export function homeVel(dist, angDeg, w) {
 export function clamp(value, min, max) {
   return value < min ? min : value > max ? max : value;
 }
+
+// Linear interpolation: a at t = 0, b at t = 1; t outside [0, 1] extrapolates.
+export function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
