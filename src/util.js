@@ -24,3 +24,8 @@ export function homeVel(dist, angDeg, w) {
   const th = angDeg * D2R;
   return { vx: -dist * wr * Math.sin(th), vy: dist * wr * Math.cos(th) };
 }
+
+// Clamp `value` into [min, max]: min below the range, max above it, else value.
+export function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
